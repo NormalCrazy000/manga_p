@@ -1,0 +1,25 @@
+[project]
+name = "manga"
+version = "0.1.0"
+description = "Pipeline locale per creare manga da sceneggiatura YAML"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx",
+    "pydantic",
+    "ruamel.yaml",
+    "typer",
+]
+
+[project.scripts]
+manga = "manga.cli:app"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

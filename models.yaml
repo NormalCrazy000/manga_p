@@ -1,0 +1,58 @@
+# Modelli della pipeline: scaricati con `manga models download` in models_dir/<folder>/<file>
+# e verificati con lo sha256. Gli URL puntano a un commit fisso, così il file non cambia.
+# Il primo checkpoint è quello usato da `manga doctor --smoke`.
+
+models:
+  # Checkpoint famiglia Illustrious XL: NoobAI-XL 1.1 (eps-prediction, VAE SDXL incluso).
+  # Preferito a NoobAI-XL Vpred 1.0 perché non richiede il campionamento v-prediction.
+  - name: noobai-xl-1.1
+    url: https://huggingface.co/Laxhar/noobai-XL-1.1/resolve/814a274af2b8097c0828819d561ec74c7d0c6cea/NoobAI-XL-v1.1.safetensors
+    sha256: 6681e8e4b134c81f16533acedb0d406d7e5e366e1624b4105178c64d00b05d51
+    folder: checkpoints
+    file: NoobAI-XL-v1.1.safetensors
+
+  # ControlNet SDXL Union ProMax: OpenPose, Lineart e Depth in un solo modello.
+  - name: controlnet-union-promax
+    url: https://huggingface.co/xinsir/controlnet-union-sdxl-1.0/resolve/801a4a3fa3d4c936f4feea95b98607bc6726f80c/diffusion_pytorch_model_promax.safetensors
+    sha256: 9fae2e50cb431bfcbe05822b59ec2228df545ef27f711dea8949e9f4ed9f7cdc
+    folder: controlnet
+    file: controlnet-union-sdxl-promax.safetensors
+
+  - name: ipadapter-plus-sdxl-vit-h
+    url: https://huggingface.co/h94/IP-Adapter/resolve/018e402774aeeddd60609b4ecdb7e298259dc729/sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors
+    sha256: 3f5062b8400c94b7159665b21ba5c62acdcd7682262743d7f2aefedef00e6581
+    folder: ipadapter
+    file: ip-adapter-plus_sdxl_vit-h.safetensors
+
+  # CLIP Vision ViT-H per IP-Adapter; il nome è quello che ComfyUI_IPAdapter_plus cerca.
+  - name: clip-vision-vit-h
+    url: https://huggingface.co/h94/IP-Adapter/resolve/018e402774aeeddd60609b4ecdb7e298259dc729/models/image_encoder/model.safetensors
+    sha256: 6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030
+    folder: clip_vision
+    file: CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors
+
+  - name: 4x-animesharp
+    url: https://huggingface.co/Kim2091/AnimeSharp/resolve/7696d95ced82b0c1f2a41f6ac73336133f0a90e1/4x-AnimeSharp.safetensors
+    sha256: 7fc60054d291579acac4fb537efd91c80611cbd281ef8b90f434048cc1313b39
+    folder: upscale
+    file: 4x-AnimeSharp.safetensors
+
+  # Tagger WD14 per le didascalie dei dataset (onnxruntime-gpu), con l'elenco dei tag.
+  - name: wd-eva02-large-tagger-v3
+    url: https://huggingface.co/SmilingWolf/wd-eva02-large-tagger-v3/resolve/b25b82a03f7282e41aa2f257a52c7583b710bd1c/model.onnx
+    sha256: 9e768793060c7939b277ccb382783e8670e8a042d29d77aa736be0c8cc898bfc
+    folder: tagger
+    file: wd-eva02-large-tagger-v3.onnx
+
+  - name: wd-eva02-large-tagger-v3-tags
+    url: https://huggingface.co/SmilingWolf/wd-eva02-large-tagger-v3/resolve/b25b82a03f7282e41aa2f257a52c7583b710bd1c/selected_tags.csv
+    sha256: 298633d94d0031d2081c0893f29c82eab7f0df00b08483ba8f29d1e979441217
+    folder: tagger
+    file: wd-eva02-large-tagger-v3-tags.csv
+
+  # Rilevatore di volti anime YOLOv8 (ultralytics): balloon e FaceDetailer.
+  - name: anime-face-yolov8s
+    url: https://huggingface.co/deepghs/anime_face_detection/resolve/784dc4c0bb692351ddcdbe6131a050b17d3025d5/face_detect_v1.4_s/model.pt
+    sha256: 13e0d8356e62fecb5a5796f5b1db3aaee3beb2c17dd41a6aadcb6ffe2f63b6b8
+    folder: detect
+    file: anime-face-yolov8s-v1.4.pt
