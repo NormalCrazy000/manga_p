@@ -1,0 +1,89 @@
+"""Test della CLI `manga`: codici di uscita e collegamento dei comandi."""
+
+import pytest
+from typer.testing import CliRunner
+
+from manga import cli, doctor
+
+runner = CliRunner()
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """Cartella di lavoro con config.yaml e models.yaml minimi."""
+    (tmp_path / "config.yaml").write_text(
+        f"comfyui:\n  path: {tmp_path}/ComfyUI\nmodels_dir: {tmp_path}/models\n"
+    )
+    (tmp_path / "models.yaml").write_text(
+        "models:\n  - {name: base, url: 'https://x', sha256: '"
+        + "a" * 64
+        + "', folder: checkpoints, file: base.safetensors}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def test_doctor_exit_code(project, monkeypatch):
+    """doctor esce con 0 se tutto è OK e con 1 se un controllo fallisce."""
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [doctor.Check("a", True, "ok")])
+    assert runner.invoke(cli.app, ["doctor"]).exit_code == 0
+    monkeypatch.setattr(
+        cli, "run_checks", lambda cfg, models, client: [doctor.Check("a", False, "no", "x")]
+    )
+    result = runner.invoke(cli.app, ["doctor"])
+    assert result.exit_code == 1 and "ERRORE  a: no" in result.output
+
+
+def test_doctor_smoke_uses_first_checkpoint(project, monkeypatch):
+    """--smoke usa il primo checkpoint di models.yaml e salva in build/smoke.png."""
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [])
+    called = {}
+
+    def fake_smoke(url, ckpt, out, client):
+        called.update(ckpt=ckpt, out=out)
+        return 12.3
+
+    monkeypatch.setattr(cli, "smoke", fake_smoke)
+    result = runner.invoke(cli.app, ["doctor", "--smoke"])
+    assert result.exit_code == 0, result.output
+    assert called == {"ckpt": "base.safetensors", "out": project / "build/smoke.png"}
+    assert "12.3" in result.output
+
+
+def test_doctor_smoke_failure(project, monkeypatch):
+    """Uno smoke test fallito si stampa come ERRORE ed esce con 1."""
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [])
+
+    def fail(*args):
+        raise RuntimeError("ComfyUI spenta")
+
+    monkeypatch.setattr(cli, "smoke", fail)
+    result = runner.invoke(cli.app, ["doctor", "--smoke"])
+    assert result.exit_code == 1 and "ComfyUI spenta" in result.output
+
+
+def test_doctor_smoke_without_checkpoint(project, monkeypatch):
+    """Senza checkpoint in models.yaml lo smoke test è un ERRORE leggibile, non un traceback."""
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [])
+    (project / "models.yaml").write_text("models: []\n")
+    result = runner.invoke(cli.app, ["doctor", "--smoke"])
+    assert result.exit_code == 1 and "ERRORE  smoke test" in result.output
+
+
+def test_models_download(project, monkeypatch):
+    """models download scarica e poi scrive extra_model_paths.yaml."""
+    calls = []
+    monkeypatch.setattr(
+        cli, "download_models", lambda cfg, models, only, echo: calls.append(("dl", only))
+    )
+    monkeypatch.setattr(cli, "write_extra_model_paths", lambda cfg: calls.append(("paths",)))
+    result = runner.invoke(cli.app, ["models", "download", "--only", "base"])
+    assert result.exit_code == 0, result.output
+    assert calls == [("dl", "base"), ("paths",)]
+
+
+def test_config_error_is_readable(project):
+    """Un config.yaml non valido stampa l'errore senza traceback."""
+    (project / "config.yaml").write_text("comfyui: {}\n")
+    result = runner.invoke(cli.app, ["doctor"])
+    assert result.exit_code == 1 and "config.yaml" in result.output

@@ -7,7 +7,7 @@ Decisioni comuni a tutti i punti (ripetute in ciascuno dove servono):
 - Tutto in locale sulla RTX 4080 SUPER (16 GB). Claude Code in abbonamento fa da regista tramite skill nel repo; nessuna API a pagamento (né Anthropic né OpenAI).
 - Codice: pacchetto Python `manga` gestito con `uv`, CLI `manga` (typer), test con pytest.
 - ComfyUI già installata in `~/Documents/ComfyUI`, comandata via API HTTP/websocket; percorso e URL in `config.yaml`.
-- Modelli in `~/manga-models/` (fuori dal repo), elencati in `models.yaml` con URL, sha256 e destinazione.
+- Modelli in `models/` alla radice del repo (ignorata da git), elencati in `models.yaml` con URL, sha256 e destinazione.
 - Stile: bianco e nero con retini; il campo `style` esiste già nella configurazione (`bw`, `color` in futuro).
 - Lettura giapponese (destra→sinistra) predefinita, configurabile.
 - Formato pagina B6 (128×182 mm) 600 dpi in scala di grigi; export PNG, PDF e CBZ.
@@ -34,14 +34,14 @@ Senza GPU attiva nessun altro punto ha senso, quindi è il primo.
 ### Decisioni
 - Pacchetto Python `manga` con `uv` (`pyproject.toml`, `src/manga/`), CLI `manga` con typer, test con pytest.
 - ComfyUI non si reinstalla: si usa `~/Documents/ComfyUI`, percorso e URL (default `http://127.0.0.1:8188`) in `config.yaml` alla radice del repo.
-- Modelli in `~/manga-models/{checkpoints,loras,controlnet,ipadapter,clip_vision,upscale,tagger,detect}`, collegati a ComfyUI tramite `extra_model_paths.yaml` generato dalla CLI.
+- Modelli in `models/{checkpoints,loras,controlnet,ipadapter,clip_vision,upscale,tagger,detect}`, collegati a ComfyUI tramite `extra_model_paths.yaml` generato dalla CLI.
 - `models.yaml` elenca ogni modello della sezione "Modelli e strumenti" con nome, URL, sha256, cartella; le versioni esatte si scelgono in questo punto, preferendo release più recenti della stessa famiglia se esistono.
 - Ogni controllo stampa OK/ERRORE con un suggerimento di correzione; nessuna correzione automatica del sistema (driver, pacchetti apt).
 
 ### Modifiche
 - `pyproject.toml`, `src/manga/__init__.py`, `src/manga/cli.py`, `config.yaml`, `models.yaml`, `.gitignore` (build, tools, modelli).
 - `manga doctor`: controlla modulo kernel nvidia caricato, `nvidia-smi`, `torch.cuda.is_available()` nell'ambiente di ComfyUI, VRAM, ComfyUI raggiungibile, nodi custom installati, modelli presenti con hash corretto.
-- `manga models download [--only nome]`: scarica in `~/manga-models`, verifica sha256, salta i file già corretti; scrive `extra_model_paths.yaml` per ComfyUI.
+- `manga models download [--only nome]`: scarica in `models/`, verifica sha256, salta i file già corretti; scrive `extra_model_paths.yaml` per ComfyUI.
 - `manga doctor --smoke`: genera un'immagine 1024×1024 di prova col checkpoint base e la salva in `build/smoke.png`, riportando il tempo.
 - Test: parsing di `config.yaml`/`models.yaml`, verifica hash, i controlli di doctor con dipendenze simulate.
 - `README.md` con i passi di setup (driver incluso).
@@ -140,7 +140,7 @@ Dalle immagini scelte di un personaggio o oggetto crea le didascalie, addestra l
 - Didascalie automatiche con WD14 `wd-eva02-large-tagger-v3` (onnxruntime-gpu); si toglie ogni tag che descrive tratti fissi del personaggio (capelli, occhi…) e si mette in testa il trigger (`<id>`), così i tratti si legano al trigger.
 - Addestramento con kohya-ss sd-scripts (`sdxl_train_network.py`) in un ambiente `uv` separato in `tools/sd-scripts`, versione bloccata; parametri predefiniti per 16 GB (rank 16, bf16, gradient checkpointing, cache latents, risoluzione 1024 con bucket) in `assets/training/sdxl_character.toml`, sovrascrivibili.
 - ComfyUI va fermata o scaricata dalla VRAM durante l'addestramento; il comando lo controlla e avvisa.
-- LoRA salvata come `~/manga-models/loras/<id>_v<n>.safetensors` con sha256; mai sovrascritta, si crea sempre una nuova versione.
+- LoRA salvata come `models/loras/<id>_v<n>.safetensors` con sha256; mai sovrascritta, si crea sempre una nuova versione.
 - Test di approvazione: 4 pose fisse da `assets/poses/` con seed fissi, viste nella review UI; se l'utente approva, la scheda riceve `lora: {name, version, trigger, weight}`.
 
 ### Modifiche
