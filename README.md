@@ -128,6 +128,35 @@ e dai modelli: ripetendo lo stesso comando l'immagine esistente viene riusata. U
 ai template in `src/manga/workflows/` non cambia la chiave: per rifare un'immagine già
 generata, cancella i suoi due file.
 
+## Scelta delle varianti
+
+```bash
+uv run manga review mio-manga                                  # stampa l'indirizzo della pagina
+uv run manga review mio-manga --target panels/p001             # solo gli elementi di una pagina
+uv run manga select mio-manga panels/p001/1 2                  # sceglie la variante 2 senza aprire la pagina
+uv run manga select mio-manga characters/aiko/dataset 1 3 4    # più immagini, per un dataset
+```
+
+`manga review` avvia un server locale, raggiungibile solo da questo computer, e resta attivo fino
+a Ctrl+C. Mostra gli elementi che hanno immagini in `projects/<nome>/build/`:
+
+| Elemento | Scelta |
+|---|---|
+| `panels/<pagina>/<cella>` | una variante per vignetta |
+| `characters/<id>/candidates`, `props/<id>/candidates` | un'immagine |
+| `characters/<id>/dataset`, `props/<id>/dataset` | quante se ne vogliono |
+
+Un clic sceglie la variante, un altro toglie la scelta. La nota si salva con "Salva nota". Le immagini scartate dall'auto-review
+restano visibili, sbiadite e con il motivo, e si possono scegliere lo stesso. "Rigenera" aggiunge
+tante varianti quante ne indica `variants` in `project.yaml`, con la stessa richiesta e seed nuovi:
+serve ComfyUI avviata, e non vale per i dataset. Se nel frattempo un altro
+comando aggiunge immagini o scelte, ricarica la pagina per vederle.
+
+`manga select` usa i numeri mostrati nella pagina e sostituisce la scelta precedente: per un dataset indica
+ogni volta tutti i numeri. Scelte e note
+finiscono in `projects/<nome>/selections.yaml`, da versionare
+(formato in [`docs/schema.md`](docs/schema.md#scelte-selectionsyaml)).
+
 ## Test
 
 ```bash

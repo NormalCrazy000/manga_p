@@ -1,0 +1,64 @@
+/* Stile della pagina di scelta delle varianti. */
+
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#0a6b3d, #4fd18b);
+  --error: light-dark(#a3161c, #ff8f8f);
+  --line: light-dark(#ccc, #444);
+}
+
+body {
+  font: 16px/1.4 system-ui, sans-serif;
+  margin: 0 auto;
+  max-width: 1400px;
+  padding: 0 1rem 3rem;
+}
+
+header {
+  align-items: baseline;
+  background: Canvas;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1.1rem; margin: 0; }
+
+section { border-bottom: 1px solid var(--line); padding: 1.5rem 0; }
+
+.bar { align-items: center; display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.regenerate, .save-note { font: inherit; padding: 0.3rem 0.8rem; }
+.regenerate { margin-left: auto; }
+.save-note { margin-top: 0.5rem; }
+
+.variants { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+
+figure { margin: 0; }
+.pick {
+  background: none;
+  border: 4px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  display: block;
+  padding: 0;
+  width: 100%;
+}
+.pick img { display: block; height: auto; width: 100%; }
+.pick[aria-pressed="true"] { border-color: var(--accent); }
+.pick[aria-pressed="true"] + figcaption strong::after { color: var(--accent); content: " ✓ scelta"; }
+
+/* Le scartate da Claude restano visibili e cliccabili. */
+.discarded img { filter: grayscale(1); opacity: 0.35; }
+
+figcaption { font-size: 0.9rem; padding: 0.3rem 0; }
+.seed { opacity: 0.7; }
+.reason { margin: 0.2rem 0 0; }
+
+label { display: block; margin-top: 1rem; }
+textarea { box-sizing: border-box; display: block; font: inherit; width: 100%; }
+
+.error, .note-error, .unsaved, #error { color: var(--error); white-space: pre-wrap; }

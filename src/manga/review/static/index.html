@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scelta delle varianti</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1 id="project"></h1>
+    <span id="progress"></span>
+  </header>
+  <p id="error" role="alert" hidden></p>
+  <main id="elements"></main>
+
+  <!-- Vignetta, ritratto o dataset. -->
+  <template id="element-template">
+    <section>
+      <div class="bar">
+        <h2></h2>
+        <span class="status"></span>
+        <button type="button" class="regenerate"></button>
+      </div>
+      <p class="error" role="alert" hidden></p>
+      <div class="variants"></div>
+      <label>Nota <textarea rows="2"></textarea></label>
+      <button type="button" class="save-note">Salva nota</button>
+      <span class="unsaved" hidden>non salvata</span>
+      <p class="note-error" role="alert" hidden></p>
+    </section>
+  </template>
+
+  <template id="variant-template">
+    <figure>
+      <button type="button" class="pick"><img loading="lazy"></button>
+      <figcaption>
+        <strong></strong> <span class="seed"></span>
+        <a target="_blank">ingrandisci</a>
+        <p class="reason" hidden></p>
+      </figcaption>
+    </figure>
+  </template>
+  <script src="app.js"></script>
+</body>
+</html>

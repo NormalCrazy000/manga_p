@@ -6,9 +6,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from conftest import write_variant
 from manga import cli, doctor
 from manga.comfy.client import ComfyError
 from manga.generate import Generated
+from manga.review.server import ReviewServer
+from manga.selections import load_selections
 
 runner = CliRunner()
 REPO = Path(__file__).resolve().parent.parent
@@ -183,3 +186,67 @@ def test_gen_error(gen_requests, monkeypatch, error):
     monkeypatch.setattr(cli, "generate", fail)
     result = runner.invoke(cli.app, ["gen", "--prompt", "x", "--seed", "1"])
     assert result.exit_code == 1 and f"ERRORE  {error}" in result.output
+
+
+# --- manga review / manga select ---------------------------------------------------
+
+
+@pytest.fixture
+def reviewed(project):
+    """Progetto "prova" con due varianti di una vignetta e tre immagini di dataset."""
+    root = project / "projects/prova"
+    runner.invoke(cli.app, ["new", "prova"])
+    write_variant(root / "build/panels/p001/1", "bbb", 1)
+    write_variant(root / "build/panels/p001/1", "aaa", 2)
+    for i in (1, 2, 3):
+        write_variant(root / "build/characters/aiko/dataset", f"d{i}", i)
+    return root
+
+
+def test_select(reviewed):
+    """`manga select` registra la variante n, con la stessa numerazione della pagina."""
+    result = runner.invoke(cli.app, ["select", "prova", "panels/p001/1", "2"])
+    assert result.exit_code == 0 and "aaa.png" in result.output
+    assert load_selections(reviewed)["panels/p001/1"].chosen[0].key == "aaa"
+
+
+def test_select_many(reviewed):
+    """Per un dataset si indicano più numeri."""
+    result = runner.invoke(cli.app, ["select", "prova", "characters/aiko/dataset", "1", "3"])
+    assert result.exit_code == 0, result.output
+    assert [c.key for c in load_selections(reviewed)["characters/aiko/dataset"].chosen] == ["d1", "d3"]
+
+
+@pytest.mark.parametrize(
+    "args", [["panels/p001/1", "3"], ["panels/p001/1", "0"], ["panels/p001/1", "1", "2"], ["panels/p009/1", "1"]]
+)
+def test_select_error(reviewed, args):
+    """Numero o elemento inesistente, o più scelte per una vignetta: errore senza traceback."""
+    result = runner.invoke(cli.app, ["select", "prova", *args])
+    assert result.exit_code == 1 and "ERRORE" in result.output
+    assert not (reviewed / "selections.yaml").exists()
+
+
+def test_review(reviewed, monkeypatch):
+    """`manga review` stampa l'indirizzo, serve il target e genera col motore e i modelli configurati."""
+    served, generated = [], []
+
+    def serve(self):
+        served.append(self)
+        self.generate("richiesta", Path("out"))
+        raise KeyboardInterrupt  # come Ctrl+C dell'utente
+
+    monkeypatch.setattr(ReviewServer, "serve_forever", serve)
+    monkeypatch.setattr(cli, "generate", lambda *args: generated.append(args))
+    result = runner.invoke(cli.app, ["review", "prova", "--target", "panels"])
+    assert result.exit_code == 0, result.output
+    assert served[0].url in result.output
+    assert [e["id"] for e in served[0].state()["elements"]] == ["panels/p001/1"]
+    assert generated[0][0] == "richiesta" and generated[0][3] == Path("out")
+
+
+@pytest.mark.parametrize("args", [["prova", "--target", "panels/p009"], ["assente"]])
+def test_review_error(reviewed, args):
+    """Senza varianti da mostrare o senza progetto il server non parte."""
+    result = runner.invoke(cli.app, ["review", *args])
+    assert result.exit_code == 1 and "ERRORE" in result.output

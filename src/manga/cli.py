@@ -11,8 +11,12 @@ from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
 from manga.generate import MAX_SEED, GenRequest, Lora, generate
 from manga.models import download_models, write_extra_model_paths
-from manga.project import ProjectError, load_project, new_project
+from manga.project import ProjectError, load_project, load_yaml, new_project
+from manga.review.server import ReviewServer
+from manga.review.variants import find_element, list_elements
 from manga.schema import ID_PATTERN
+from manga.schema.project import Project
+from manga.selections import choose
 
 app = typer.Typer(no_args_is_help=True, help="Pipeline locale per creare manga da YAML.")
 models_app = typer.Typer(no_args_is_help=True, help="Gestione dei modelli in models_dir.")
@@ -141,3 +145,64 @@ def validate(nome: str = typer.Argument(help="Nome del progetto in projects/."))
         f"OK      {nome}: {len(p.characters)} personaggi, {len(p.props)} oggetti, "
         f"{len(p.locations)} luoghi, {len(p.pages)} pagine"
     )
+
+
+@app.command()
+def review(
+    nome: str = typer.Argument(help="Nome del progetto in projects/."),
+    target: str | None = typer.Option(
+        None, "--target", help="Solo un elemento o un gruppo, es. panels/p001 o characters/aiko/dataset."
+    ),
+) -> None:
+    """Avvia la pagina locale per scegliere le varianti e ne stampa l'indirizzo; si ferma con Ctrl+C."""
+    root = _project_dir(nome)
+    cfg, models = _load()
+    try:
+        # Basta project.yaml: un errore in una pagina dello storyboard non impedisce di scegliere.
+        if not (root / "project.yaml").exists():
+            raise ProjectError([f"{root / 'project.yaml'}: file mancante"])
+        errors: list[str] = []
+        project, _ = load_yaml(root / "project.yaml", Project, errors)
+        if project is None:
+            raise ProjectError(errors)
+        if not list_elements(root, target):
+            raise ValueError(f"nessuna variante da scegliere in {root / 'build' / (target or '')}")
+    except (ValueError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    server = ReviewServer(
+        root,
+        target,
+        project.variants,
+        lambda request, out_dir: generate(request, cfg, models, out_dir, ComfyClient(cfg.comfyui.url)),
+    )
+    typer.echo(f"pagina        {server.url}  (Ctrl+C per chiudere)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+@app.command()
+def select(
+    nome: str = typer.Argument(help="Nome del progetto in projects/."),
+    elemento: str = typer.Argument(help="Id mostrato nella pagina, es. panels/p001/1."),
+    n: list[int] = typer.Argument(help="Numero della variante; più numeri per un dataset."),
+) -> None:
+    """Registra una scelta in selections.yaml senza aprire la pagina, al posto della precedente."""
+    root = _project_dir(nome)
+    try:
+        element = find_element(root, elemento)
+        count = len(element.variants)
+        wrong = [i for i in n if not 1 <= i <= count]
+        if wrong:
+            raise ValueError(f"{elemento}: variante {wrong[0]} inesistente (sono da 1 a {count})")
+        files = [element.variants[i - 1].file for i in dict.fromkeys(n)]
+        choose(root, element, files)
+    except (ValueError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    for file in files:
+        typer.echo(f"scelta        {element.folder / file}")
