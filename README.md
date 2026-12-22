@@ -111,6 +111,23 @@ uv run manga validate mio-manga   # controlla tutti i file e i riferimenti tra l
 `validate` stampa ogni errore come `file:riga: campo: messaggio` ed esce con codice 1 se
 ne trova. I template di layout delle pagine sono in `assets/layouts/`.
 
+## Generazione di prova
+
+Con ComfyUI avviata e i modelli scaricati:
+
+```bash
+uv run manga gen --prompt "1girl, long hair, smile" --seed 42
+uv run manga gen --prompt "aiko, smile" --seed 42 --lora aiko_v1:0.8   # --lora è ripetibile
+```
+
+Usa il primo checkpoint di `models.yaml` e aggiunge da solo i tag dello stile bianco e nero.
+`--lora nome:peso` cerca `nome.safetensors` in `models/loras/`. L'immagine va in
+`build/gen/<chiave>.png`, con accanto un `.json` che contiene la richiesta completa, gli hash
+dei modelli, la versione del workflow e il tempo impiegato. La chiave dipende dalla richiesta
+e dai modelli: ripetendo lo stesso comando l'immagine esistente viene riusata. Una modifica
+ai template in `src/manga/workflows/` non cambia la chiave: per rifare un'immagine già
+generata, cancella i suoi due file.
+
 ## Test
 
 ```bash

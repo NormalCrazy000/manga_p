@@ -206,8 +206,8 @@ def smoke(
 ) -> float:
     """Genera un'immagine di prova con ComfyUI, la salva in out e restituisce i secondi impiegati.
 
-    Interroga /history a intervalli: il client websocket completo arriva con la
-    generazione deterministica (punto 3 del piano).
+    Interroga /history a intervalli, senza websocket: la prova resta indipendente dal
+    client usato per la generazione (manga.comfy.client).
     """
     start = time.monotonic()
     r = client.post(f"{url}/prompt", json={"prompt": _smoke_workflow(ckpt)})

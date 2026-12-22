@@ -1,0 +1,234 @@
+"""Test del motore di generazione: normalizzazione, chiave di cache, seed, template e metadati."""
+
+import hashlib
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from manga.config import ModelEntry
+from manga.generate import (
+    ControlNet,
+    GenRequest,
+    Lora,
+    build_workflow,
+    cache_key,
+    derive_seed,
+    generate,
+    normalize,
+)
+
+CKPT_SHA = "a" * 64
+MODELS = [ModelEntry(name="base", url="http://x", sha256=CKPT_SHA, folder="checkpoints", file="base.safetensors")]
+
+
+def req(**changes) -> GenRequest:
+    """Richiesta minima valida con le modifiche indicate."""
+    return GenRequest(**({"prompt": "1girl", "checkpoint": "base", "seed": 7} | changes))
+
+
+class FakeClient:
+    """Al posto di ComfyClient: registra i workflow ricevuti e restituisce un'immagine fissa."""
+
+    def __init__(self):
+        self.workflows = []
+
+    def run(self, workflow):
+        """Registra il workflow e restituisce una sola immagine."""
+        self.workflows.append(workflow)
+        return [b"png"]
+
+
+@pytest.fixture
+def lora_files(cfg):
+    """Due LoRA in models_dir/loras."""
+    folder = cfg.models_dir / "loras"
+    folder.mkdir(parents=True)
+    for name in ("aiko_v1", "ren_v1"):
+        (folder / f"{name}.safetensors").write_bytes(name.encode())
+    return folder
+
+
+# --- richiesta e normalizzazione ---------------------------------------------------
+
+
+@pytest.mark.parametrize("change", [{"seed": -1}, {"seed": 2**64}, {"width": 1001}, {"steps": 0}, {"stepz": 1}])
+def test_request_invalid(change):
+    """Valori che ComfyUI rifiuterebbe e campi sconosciuti sono errori."""
+    with pytest.raises(ValidationError):
+        req(**change)
+
+
+def test_normalize_adds_bw_tags():
+    """Lo stile bw aggiunge i suoi tag in testa, senza ripetere quelli già presenti."""
+    n = normalize(req(prompt=" 1girl,  long   hair,, manga ", negative="glasses"))
+    assert n.prompt == "monochrome, greyscale, screentone, lineart, 1girl, long hair, manga"
+    assert n.negative == "color, glasses"
+
+
+def test_normalize_without_style():
+    """Senza stile (dataset a colori) i prompt restano quelli della richiesta."""
+    n = normalize(req(style=None))
+    assert (n.prompt, n.negative) == ("1girl", "")
+
+
+def test_normalize_is_idempotent():
+    """Normalizzare due volte non cambia nulla."""
+    n = normalize(req())
+    assert normalize(n) == n
+
+
+# --- chiave di cache ---------------------------------------------------------------
+
+
+def key(r: GenRequest, hashes: dict[str, str] | None = None) -> str:
+    """Chiave di cache della richiesta normalizzata."""
+    return cache_key(normalize(r), hashes or {"checkpoints/base": CKPT_SHA})
+
+
+def test_cache_key_ignores_equivalent_spelling():
+    """Spazi nei prompt e ordine delle LoRA non cambiano la chiave."""
+    a, b = Lora(name="a", weight=1), Lora(name="b", weight=0.5)
+    assert key(req(prompt="1girl, smile", loras=[a, b])) == key(req(prompt=" 1girl ,smile", loras=[b, a]))
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"prompt": "1boy"},
+        {"negative": "glasses"},
+        {"seed": 8},
+        {"steps": 10},
+        {"cfg": 6},
+        {"sampler": "euler"},
+        {"scheduler": "karras"},
+        {"width": 832},
+        {"height": 832},
+        {"checkpoint": "altro"},
+        {"style": None},
+        {"loras": [Lora(name="a")]},
+    ],
+)
+def test_cache_key_depends_on_every_field(change):
+    """Ogni campo che cambia l'immagine cambia la chiave."""
+    assert key(req(**change)) != key(req())
+
+
+def test_cache_key_depends_on_lora_weight():
+    """La stessa LoRA con un altro peso dà un'altra chiave."""
+    assert key(req(loras=[Lora(name="a", weight=0.5)])) != key(req(loras=[Lora(name="a", weight=0.8)]))
+
+
+def test_cache_key_depends_on_model_hashes():
+    """Un modello diverso con lo stesso nome dà un'altra chiave."""
+    assert key(req(), {"checkpoints/base": "b" * 64}) != key(req())
+
+
+# --- seed derivato -----------------------------------------------------------------
+
+
+def test_derive_seed():
+    """Il seed è stabile nel tempo e diverso per ogni progetto, pagina, vignetta e variante."""
+    digest = hashlib.sha256(b'["esempio", "p001", 1, 0]').digest()
+    assert derive_seed("esempio", "p001", 1, 0) == int.from_bytes(digest[:4])
+    args = [("a", "p001", 1, 0), ("b", "p001", 1, 0), ("a", "p002", 1, 0), ("a", "p001", 2, 0), ("a", "p001", 1, 1)]
+    assert len({derive_seed(*a) for a in args}) == len(args)
+
+
+# --- riempimento dei template ------------------------------------------------------
+
+
+def nodes(workflow: dict, class_type: str) -> list[dict]:
+    """Ingressi dei nodi del tipo indicato."""
+    return [n["inputs"] for n in workflow.values() if n["class_type"] == class_type]
+
+
+def test_workflow_txt2img():
+    """Ogni segnaposto è sostituito dal valore della richiesta, con il suo tipo."""
+    name, wf = build_workflow(req(prompt='dice "ciao" {{seed}}', negative="no", width=832, height=1216), "base.st")
+    assert name == "txt2img"
+    assert nodes(wf, "CheckpointLoaderSimple") == [{"ckpt_name": "base.st"}]
+    assert nodes(wf, "EmptyLatentImage") == [{"width": 832, "height": 1216, "batch_size": 1}]
+    sampler = nodes(wf, "KSampler")[0]
+    assert (sampler["seed"], sampler["steps"], sampler["cfg"]) == (7, 28, 5.0)
+    # Il testo dell'utente passa intatto, anche se somiglia a un segnaposto.
+    assert wf[sampler["positive"][0]]["inputs"]["text"] == 'dice "ciao" {{seed}}'
+    assert wf[sampler["negative"][0]]["inputs"]["text"] == "no"
+    assert not nodes(wf, "LoraLoader")
+
+
+def test_workflow_chains_loras():
+    """Più LoRA vengono concatenate: checkpoint → a → b → campionatore e prompt."""
+    name, wf = build_workflow(req(loras=[Lora(name="a", weight=0.8), Lora(name="b", weight=0.5)]), "base.st")
+    assert name == "txt2img_lora"
+    sampler = nodes(wf, "KSampler")[0]
+    last = wf[sampler["model"][0]]["inputs"]
+    assert (last["lora_name"], last["strength_model"], last["strength_clip"]) == ("b.safetensors", 0.5, 0.5)
+    first = wf[last["model"][0]]["inputs"]
+    assert (first["lora_name"], first["strength_model"]) == ("a.safetensors", 0.8)
+    assert last["clip"] == [last["model"][0], 1]
+    assert wf[first["model"][0]]["class_type"] == "CheckpointLoaderSimple"
+    assert first["clip"] == [first["model"][0], 1]
+    for prompt in nodes(wf, "CLIPTextEncode"):
+        assert prompt["clip"] == [sampler["model"][0], 1]
+
+
+# --- generate ----------------------------------------------------------------------
+
+
+def test_generate_saves_image_and_metadata(cfg, lora_files, tmp_path):
+    """Accanto all'immagine c'è un .json con tutto ciò che serve a rifarla."""
+    result = generate(req(loras=[Lora(name="aiko_v1")]), cfg, MODELS, tmp_path / "out", FakeClient())
+    assert result.cached is False
+    assert result.path.read_bytes() == b"png"
+    meta = json.loads(result.path.with_suffix(".json").read_text())
+    assert result.path.stem == meta["key"]
+    assert meta["models"] == {
+        "checkpoints/base": CKPT_SHA,
+        "loras/aiko_v1": hashlib.sha256(b"aiko_v1").hexdigest(),
+    }
+    assert meta["workflow"]["name"] == "txt2img_lora" and len(meta["workflow"]["sha256"]) == 64
+    assert meta["seconds"] >= 0
+    # La richiesta salvata, riletta, porta alla stessa chiave.
+    assert cache_key(normalize(GenRequest(**meta["request"])), meta["models"]) == meta["key"]
+
+
+def test_generate_uses_cache(cfg, tmp_path):
+    """La stessa richiesta non viene rigenerata; un'altra sì."""
+    client = FakeClient()
+    first = generate(req(), cfg, MODELS, tmp_path, client)
+    again = generate(req(prompt=" 1girl "), cfg, MODELS, tmp_path, client)
+    assert again.cached and again.path == first.path and len(client.workflows) == 1
+    assert not generate(req(seed=8), cfg, MODELS, tmp_path, client).cached
+
+
+def test_generate_lora_named_like_checkpoint(cfg, lora_files, tmp_path):
+    """Una LoRA omonima del checkpoint non ne nasconde l'hash: cambiato il checkpoint, si rigenera."""
+    (lora_files / "base.safetensors").write_bytes(b"lora")
+    request, client = req(loras=[Lora(name="base")]), FakeClient()
+    generate(request, cfg, MODELS, tmp_path, client)
+    changed = [MODELS[0].model_copy(update={"sha256": "b" * 64})]
+    assert not generate(request, cfg, changed, tmp_path, client).cached
+
+
+def test_generate_ignores_incomplete_image(cfg, tmp_path):
+    """Un'immagine senza metadati (salvataggio interrotto) viene rigenerata."""
+    client = FakeClient()
+    generate(req(), cfg, MODELS, tmp_path, client).path.with_suffix(".json").unlink()
+    assert not generate(req(), cfg, MODELS, tmp_path, client).cached
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"checkpoint": "altro"}, "checkpoint altro"),
+        ({"loras": [Lora(name="manca")]}, "manca.safetensors"),
+        ({"controlnet": ControlNet(type="openpose", image="posa.png")}, "controlnet"),
+    ],
+)
+def test_generate_rejects(cfg, tmp_path, change, message):
+    """Modelli mancanti e controlli non ancora supportati: errore chiaro prima di chiamare ComfyUI."""
+    client = FakeClient()
+    with pytest.raises(ValueError, match=message):
+        generate(req(**change), cfg, MODELS, tmp_path, client)
+    assert not client.workflows

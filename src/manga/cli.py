@@ -6,8 +6,10 @@ from pathlib import Path
 import httpx
 import typer
 
+from manga.comfy.client import ComfyClient, ComfyError
 from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
+from manga.generate import MAX_SEED, GenRequest, Lora, generate
 from manga.models import download_models, write_extra_model_paths
 from manga.project import ProjectError, load_project, new_project
 from manga.schema import ID_PATTERN
@@ -73,6 +75,37 @@ def models_download(
         typer.echo(f"ERRORE  {e}", err=True)
         raise typer.Exit(1)
     typer.echo(f"scritto       {write_extra_model_paths(cfg)}")
+
+
+def _parse_lora(value: str) -> Lora:
+    """Interpreta `nome:peso` dell'opzione --lora."""
+    name, _, weight = value.rpartition(":")
+    try:
+        if not name:
+            raise ValueError
+        return Lora(name=name, weight=float(weight))
+    except ValueError:
+        raise ValueError(f"--lora {value}: usa la forma nome:peso, es. aiko_v1:0.8") from None
+
+
+@app.command()
+def gen(
+    prompt: str = typer.Option(help="Tag Danbooru separati da virgole; quelli dello stile bw si aggiungono da soli."),
+    seed: int = typer.Option(min=0, max=MAX_SEED, help="Stesso seed e stessi parametri: stessa immagine."),
+    lora: list[str] = typer.Option([], "--lora", help="LoRA di models/loras come nome:peso; ripetibile."),
+) -> None:
+    """Genera un'immagine di prova in build/gen/, col primo checkpoint di models.yaml."""
+    cfg, models = _load()
+    try:
+        ckpt = next((m.name for m in models if m.folder == "checkpoints"), None)
+        if ckpt is None:
+            raise ValueError("nessun checkpoint in models.yaml")
+        request = GenRequest(prompt=prompt, checkpoint=ckpt, seed=seed, loras=[_parse_lora(v) for v in lora])
+        result = generate(request, cfg, models, Path("build/gen"), ComfyClient(cfg.comfyui.url))
+    except (ValueError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"{'già presente' if result.cached else 'generata':<13} {result.path}")
 
 
 def _project_dir(nome: str) -> Path:

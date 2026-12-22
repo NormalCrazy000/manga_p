@@ -9,6 +9,7 @@ dependencies = [
     "pydantic",
     "ruamel.yaml",
     "typer",
+    "websockets",
 ]
 
 [project.scripts]
