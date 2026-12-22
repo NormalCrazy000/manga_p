@@ -1,5 +1,6 @@
 """CLI `manga`: punto d'ingresso dei comandi della pipeline."""
 
+import re
 from pathlib import Path
 
 import httpx
@@ -8,14 +9,18 @@ import typer
 from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
 from manga.models import download_models, write_extra_model_paths
+from manga.project import ProjectError, load_project, new_project
+from manga.schema import ID_PATTERN
 
 app = typer.Typer(no_args_is_help=True, help="Pipeline locale per creare manga da YAML.")
 models_app = typer.Typer(no_args_is_help=True, help="Gestione dei modelli in models_dir.")
 app.add_typer(models_app, name="models")
 
-# config.yaml e models.yaml stanno alla radice del repo: i comandi si lanciano da lì.
+# config.yaml, models.yaml, projects/ e assets/ stanno alla radice del repo: i comandi si lanciano da lì.
 CONFIG = Path("config.yaml")
 MODELS = Path("models.yaml")
+PROJECTS = Path("projects")
+LAYOUTS = Path("assets/layouts")
 
 
 def _load():
@@ -68,3 +73,38 @@ def models_download(
         typer.echo(f"ERRORE  {e}", err=True)
         raise typer.Exit(1)
     typer.echo(f"scritto       {write_extra_model_paths(cfg)}")
+
+
+def _project_dir(nome: str) -> Path:
+    """Cartella del progetto; il nome segue le regole degli id, così resta dentro projects/."""
+    if not re.fullmatch(ID_PATTERN, nome):
+        typer.echo(f"ERRORE  nome non valido: {nome} (solo minuscole, cifre, - e _)", err=True)
+        raise typer.Exit(1)
+    return PROJECTS / nome
+
+
+@app.command()
+def new(nome: str = typer.Argument(help="Nome del progetto, creato in projects/<nome>.")) -> None:
+    """Crea un progetto con file di esempio commentati."""
+    root = _project_dir(nome)
+    try:
+        new_project(root)
+    except FileExistsError as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"creato        {root}")
+
+
+@app.command()
+def validate(nome: str = typer.Argument(help="Nome del progetto in projects/.")) -> None:
+    """Valida tutti i file YAML del progetto e i riferimenti tra loro."""
+    try:
+        p = load_project(_project_dir(nome), LAYOUTS)
+    except ProjectError as e:
+        for error in e.errors:
+            typer.echo(f"ERRORE  {error}")
+        raise typer.Exit(1)
+    typer.echo(
+        f"OK      {nome}: {len(p.characters)} personaggi, {len(p.props)} oggetti, "
+        f"{len(p.locations)} luoghi, {len(p.pages)} pagine"
+    )

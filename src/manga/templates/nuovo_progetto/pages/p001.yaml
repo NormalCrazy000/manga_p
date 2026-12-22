@@ -1,0 +1,23 @@
+# Pagina: un layout di assets/layouts/ e una vignetta per ogni sua cella.
+layout: splash
+
+panels:
+  - cell: 1                  # numero della cella, in ordine di lettura
+    shot: full-body          # close-up | medium | wide | full-body | over-shoulder
+    # angle: eye-level       # eye-level | from-above | from-below | dutch
+    characters:
+      - id: protagonista
+        outfit: scuola
+        expression: smile
+        pose: standing       # nome di una posa della libreria o testo libero
+        position: center     # left | center | right
+    # props: []              # id da props/
+    # location: aula         # id da locations/
+    # prompt_extra: ""
+    # negative_extra: ""
+    # seed: 12345            # se manca, derivato da progetto, pagina e vignetta
+    dialogues:
+      - speaker: protagonista
+        type: speech         # speech | thought | shout | narration (senza speaker)
+        text: Si comincia!
+        # anchor: top-right  # posizione fissa del balloon invece di quella automatica

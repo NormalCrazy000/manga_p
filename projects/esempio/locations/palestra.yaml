@@ -1,0 +1,4 @@
+id: palestra
+name: Palestra della scuola
+tags: [indoors, dojo, wooden floor, gymnasium, large windows]
+# references: [refs/palestra.png]   # immagini per IP-Adapter, relative al progetto
