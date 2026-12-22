@@ -1,0 +1,7 @@
+# Griglia 2×2, ordine di lettura giapponese: in alto a destra, in alto a sinistra,
+# in basso a destra, in basso a sinistra.
+cells:
+  - polygon: [[0.51, 0.05], [0.93, 0.05], [0.93, 0.493], [0.51, 0.493]]
+  - polygon: [[0.07, 0.05], [0.49, 0.05], [0.49, 0.493], [0.07, 0.493]]
+  - polygon: [[0.51, 0.507], [0.93, 0.507], [0.93, 0.95], [0.51, 0.95]]
+  - polygon: [[0.07, 0.507], [0.49, 0.507], [0.49, 0.95], [0.07, 0.95]]

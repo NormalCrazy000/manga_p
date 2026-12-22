@@ -1,0 +1,39 @@
+layout: grande+2-piccole
+panels:
+  - cell: 1
+    shot: wide
+    angle: from-above
+    location: palestra
+    characters:
+      - id: aiko
+        outfit: kendo
+        pose: kendo stance
+        position: right
+    props: [shinai]
+    dialogues:
+      - type: narration
+        text: Ogni mattina, prima delle lezioni...
+        anchor: top-right
+  - cell: 2
+    shot: close-up
+    location: palestra
+    characters:
+      - id: aiko
+        outfit: kendo
+        expression: determined
+    dialogues:
+      - speaker: aiko
+        type: shout
+        text: Men!
+  - cell: 3
+    shot: medium
+    location: palestra
+    characters:
+      - id: ren
+        outfit: scuola
+        expression: surprised
+        position: left
+    dialogues:
+      - speaker: ren
+        type: thought
+        text: Di nuovo qui così presto?

@@ -1,0 +1,18 @@
+# Impostazioni del manga. Riferimento completo dei campi: docs/schema.md
+title: Nuovo manga
+
+# Facoltativi, qui con i valori predefiniti:
+# style: bw                  # bianco e nero con retini (color non ancora supportato)
+# reading_direction: rtl     # rtl = giapponese (destra→sinistra), ltr = occidentale
+# page:
+#   width_mm: 128            # B6
+#   height_mm: 182
+#   dpi: 600
+# checkpoint: noobai-xl-1.1  # nome in models.yaml
+# variants: 4                # varianti generate per ogni vignetta
+# auto_review: false         # true: Claude scarta le varianti con errori evidenti
+# fonts:                     # file in assets/fonts/
+#   speech: animeace2_reg.ttf
+#   thought: animeace2_ital.ttf
+#   shout: animeace2_bld.ttf
+#   narration: ComicNeue-Regular.ttf

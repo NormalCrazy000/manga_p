@@ -1,0 +1,22 @@
+# Scheda personaggio. L'id deve coincidere con il nome del file (protagonista.yaml)
+# e usare solo minuscole, cifre, "-" e "_": diventa anche il trigger della LoRA.
+id: protagonista
+name: Protagonista
+
+# Tratti fissi, come tag Danbooru: capelli, occhi, corporatura, età apparente.
+appearance: [1girl, short hair, black hair, blue eyes, slim, teenage]
+
+# Abiti: nome dell'outfit → tag. Se ce n'è almeno uno, ogni vignetta deve dire quale.
+outfits:
+  scuola: [school uniform, serafuku, red neckerchief]
+  casa: [hoodie, shorts]
+
+# Facoltativi:
+# marks: [mole under eye]    # segni particolari
+# negative: [glasses]        # tag da evitare sempre
+# lora:                      # scritta da `manga lora approve` quando la LoRA è pronta
+#   name: protagonista
+#   version: 1
+#   trigger: protagonista
+#   weight: 1.0
+# canonical_image: build/characters/protagonista/selected/canonical.png

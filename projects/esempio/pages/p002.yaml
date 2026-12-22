@@ -1,0 +1,32 @@
+layout: 4-standard
+panels:
+  - cell: 1
+    shot: medium
+    location: palestra
+    characters:
+      - {id: ren, outfit: scuola, expression: smile, position: right}
+    dialogues:
+      - {speaker: ren, text: "Buongiorno, Aiko!"}
+  - cell: 2
+    shot: over-shoulder
+    location: palestra
+    characters:
+      - {id: aiko, outfit: kendo, expression: annoyed, position: left}
+      - {id: ren, outfit: scuola, position: right}
+    dialogues:
+      - {speaker: aiko, text: Ren... mi hai fatto sbagliare il colpo.}
+  - cell: 3
+    shot: close-up
+    characters:
+      - {id: ren, outfit: scuola, expression: embarrassed}
+    prompt_extra: sweatdrop
+    dialogues:
+      - {speaker: ren, text: Scusa!}
+  - cell: 4
+    shot: full-body
+    angle: from-below
+    location: palestra
+    characters:
+      - {id: aiko, outfit: kendo, pose: holding sword overhead}
+    props: [shinai]
+    seed: 424242

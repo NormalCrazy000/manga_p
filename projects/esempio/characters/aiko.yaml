@@ -1,0 +1,8 @@
+id: aiko
+name: Aiko Tanaka
+appearance: [1girl, long hair, black hair, ponytail, brown eyes, slim, teenage]
+outfits:
+  scuola: [school uniform, serafuku, blue neckerchief, pleated skirt]
+  kendo: [kendogi, hakama]
+marks: [small scar on cheek]
+negative: [glasses]

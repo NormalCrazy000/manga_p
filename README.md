@@ -97,6 +97,20 @@ uv run manga doctor --smoke
 Fa anche una generazione di prova 1024×1024 col checkpoint base (ComfyUI deve essere
 avviata), la salva in `build/smoke.png` e stampa il tempo impiegato.
 
+## Progetti
+
+Un manga sta in `projects/<nome>/`: impostazioni, schede di personaggi, oggetti e luoghi,
+e una pagina YAML per ogni pagina dello storyboard. `projects/esempio/` è un progetto
+completo; il riferimento di ogni campo è in [`docs/schema.md`](docs/schema.md).
+
+```bash
+uv run manga new mio-manga        # crea projects/mio-manga con file di esempio commentati
+uv run manga validate mio-manga   # controlla tutti i file e i riferimenti tra loro
+```
+
+`validate` stampa ogni errore come `file:riga: campo: messaggio` ed esce con codice 1 se
+ne trova. I template di layout delle pagine sono in `assets/layouts/`.
+
 ## Test
 
 ```bash

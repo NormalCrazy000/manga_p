@@ -1,11 +1,15 @@
 """Test della CLI `manga`: codici di uscita e collegamento dei comandi."""
 
+import shutil
+from pathlib import Path
+
 import pytest
 from typer.testing import CliRunner
 
 from manga import cli, doctor
 
 runner = CliRunner()
+REPO = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
@@ -87,3 +91,46 @@ def test_config_error_is_readable(project):
     (project / "config.yaml").write_text("comfyui: {}\n")
     result = runner.invoke(cli.app, ["doctor"])
     assert result.exit_code == 1 and "config.yaml" in result.output
+
+
+# --- manga new / manga validate ----------------------------------------------------
+
+
+@pytest.fixture
+def repo_dir(tmp_path, monkeypatch):
+    """Cartella di lavoro con i layout del repo, come la radice del repo."""
+    shutil.copytree(REPO / "assets/layouts", tmp_path / "assets/layouts")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def test_new_then_validate(repo_dir):
+    """`manga new` crea projects/<nome>, che `manga validate` accetta."""
+    result = runner.invoke(cli.app, ["new", "prova"])
+    assert result.exit_code == 0, result.output
+    assert (repo_dir / "projects/prova/project.yaml").exists()
+    result = runner.invoke(cli.app, ["validate", "prova"])
+    assert result.exit_code == 0 and "OK" in result.output
+
+
+def test_new_existing_project(repo_dir):
+    """`manga new` su un progetto esistente è un errore, senza traceback."""
+    (repo_dir / "projects/prova").mkdir(parents=True)
+    result = runner.invoke(cli.app, ["new", "prova"])
+    assert result.exit_code == 1 and "esiste già" in result.output
+
+
+@pytest.mark.parametrize("command", ["new", "validate"])
+def test_project_name_stays_in_projects(repo_dir, command):
+    """Un nome con percorso (../x) è rifiutato: i progetti stanno solo in projects/."""
+    result = runner.invoke(cli.app, [command, "../fuori"])
+    assert result.exit_code == 1 and "nome" in result.output
+    assert not (repo_dir / "fuori").exists()
+
+
+def test_validate_prints_errors(repo_dir):
+    """`manga validate` stampa ogni errore ed esce con 1."""
+    runner.invoke(cli.app, ["new", "prova"])
+    (repo_dir / "projects/prova/project.yaml").write_text("style: bw\n")
+    result = runner.invoke(cli.app, ["validate", "prova"])
+    assert result.exit_code == 1 and "ERRORE" in result.output and "title" in result.output
