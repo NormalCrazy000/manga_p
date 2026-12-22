@@ -61,7 +61,7 @@ def _error(path: Path, data, loc: tuple, msg: str) -> str:
     return f"{path}:{_line(data, loc)}: {field}: {msg}"
 
 
-def _load[M: BaseModel](path: Path, model: type[M], errors: list[str]) -> tuple[M | None, object]:
+def load_yaml[M: BaseModel](path: Path, model: type[M], errors: list[str]) -> tuple[M | None, object]:
     """Legge un file YAML e lo valida; restituisce (modello o None, dati grezzi) e accoda gli errori."""
     try:
         # Caricamento round-trip: conserva i numeri di riga per i messaggi d'errore.
@@ -89,7 +89,7 @@ def _load_sheets[M: Character | Prop | Location](
     sheets: dict[str, M] = {}
     paths = sorted(folder.glob("*.yaml"))
     for path in paths:
-        sheet, data = _load(path, model, errors)
+        sheet, data = load_yaml(path, model, errors)
         if sheet is None:
             continue
         if sheet.id != path.stem:
@@ -104,7 +104,7 @@ def load_layouts(layouts_dir: Path, errors: list[str]) -> tuple[dict[str, Layout
     layouts = {}
     paths = sorted(layouts_dir.glob("*.yaml"))
     for path in paths:
-        layout, _ = _load(path, Layout, errors)
+        layout, _ = load_yaml(path, Layout, errors)
         if layout is not None:
             layouts[path.stem] = layout
     return layouts, {p.stem for p in paths}
@@ -175,7 +175,7 @@ def load_project(root: Path, layouts_dir: Path) -> MangaProject:
     project_file = root / "project.yaml"
     project = None
     if project_file.exists():
-        project, _ = _load(project_file, Project, errors)
+        project, _ = load_yaml(project_file, Project, errors)
     else:
         errors.append(f"{project_file}: file mancante")
     characters, character_ids = _load_sheets(root / "characters", Character, errors)
@@ -190,7 +190,7 @@ def load_project(root: Path, layouts_dir: Path) -> MangaProject:
     }
     pages = {}
     for path in sorted((root / "pages").glob("*.yaml")):
-        page, data = _load(path, Page, errors)
+        page, data = load_yaml(path, Page, errors)
         if page is not None:
             _check_page(path, data, page, characters, ids, layouts, errors)
             pages[path.stem] = page

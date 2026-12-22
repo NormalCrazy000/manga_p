@@ -18,7 +18,7 @@ projects/<nome>/
 ├── props/<id>.yaml       schede oggetto
 ├── locations/<id>.yaml   schede luogo
 ├── pages/p001.yaml …     storyboard, una pagina per file (in ordine di nome)
-├── selections.yaml       scelte delle varianti (versionato, dal punto 4)
+├── selections.yaml       scelte delle varianti (versionato)
 └── build/                tutto ciò che viene generato (ignorato da git)
 ```
 
@@ -180,6 +180,38 @@ panels:
     dialogues:
       - {speaker: aiko, type: shout, text: Men!}
   # … una vignetta per ciascuna cella del layout
+```
+
+## Scelte: selections.yaml
+
+Lo scrivono `manga review` e `manga select`: non serve modificarlo a mano, e i commenti aggiunti
+vanno persi. Per ogni elemento (il percorso della sua cartella in `build/`):
+
+| Campo | Default | Descrizione |
+|---|---|---|
+| `chosen` | `[]` | varianti scelte: una sola, tranne per i `dataset` |
+| `chosen[].file` | obbligatorio | immagine, relativa alla cartella del progetto |
+| `chosen[].seed`, `chosen[].key` | obbligatori | seed e chiave di cache, per ritrovarla o rigenerarla |
+| `chosen[].date` | obbligatorio | quando è stata scelta |
+| `note` | `""` | nota dell'utente |
+
+```yaml
+panels/p001/1:
+  chosen:
+  - file: build/panels/p001/1/3f0c….png
+    seed: 2874113
+    key: 3f0c…
+    date: '2026-12-22T10:15:00+01:00'
+  note: gli occhi vanno bene, le mani da ritoccare
+```
+
+## Scarti: review.json
+
+File facoltativo accanto alle varianti di un elemento: nome dell'immagine → esito dell'auto-review.
+`discarded` è obbligatorio, `reason` è il motivo mostrato nella pagina; altri campi sono ignorati.
+
+```json
+{"3f0c….png": {"discarded": true, "reason": "mano con sei dita"}}
 ```
 
 ## Controlli tra file
