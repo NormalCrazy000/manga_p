@@ -1,0 +1,1 @@
+"""Comunicazione con ComfyUI."""

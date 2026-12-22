@@ -7,6 +7,8 @@ import pytest
 from typer.testing import CliRunner
 
 from manga import cli, doctor
+from manga.comfy.client import ComfyError
+from manga.generate import Generated
 
 runner = CliRunner()
 REPO = Path(__file__).resolve().parent.parent
@@ -134,3 +136,50 @@ def test_validate_prints_errors(repo_dir):
     (repo_dir / "projects/prova/project.yaml").write_text("style: bw\n")
     result = runner.invoke(cli.app, ["validate", "prova"])
     assert result.exit_code == 1 and "ERRORE" in result.output and "title" in result.output
+
+
+# --- manga gen ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def gen_requests(project, monkeypatch):
+    """Sostituisce il motore di generazione; restituisce le richieste ricevute."""
+    requests = []
+
+    def fake(request, cfg, models, out_dir, client):
+        requests.append(request)
+        return Generated(out_dir / "abc.png", cached=len(requests) > 1)
+
+    monkeypatch.setattr(cli, "generate", fake)
+    return requests
+
+
+def test_gen(gen_requests):
+    """`manga gen` passa prompt, seed e LoRA al motore e dice se l'immagine era già in cache."""
+    args = ["gen", "--prompt", "1girl", "--seed", "5", "--lora", "aiko_v1:0.8", "--lora", "ren_v1:1"]
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert "generata" in result.output and "abc.png" in result.output
+    r = gen_requests[0]
+    assert (r.prompt, r.seed, r.checkpoint) == ("1girl", 5, "base")
+    assert [(x.name, x.weight) for x in r.loras] == [("aiko_v1", 0.8), ("ren_v1", 1.0)]
+    assert "già presente" in runner.invoke(cli.app, args).output
+
+
+@pytest.mark.parametrize("lora", ["aiko_v1", "aiko_v1:forte", ":1"])
+def test_gen_bad_lora(gen_requests, lora):
+    """Una LoRA non nella forma nome:peso è un errore leggibile."""
+    result = runner.invoke(cli.app, ["gen", "--prompt", "x", "--seed", "1", "--lora", lora])
+    assert result.exit_code == 1 and "nome:peso" in result.output and not gen_requests
+
+
+@pytest.mark.parametrize("error", [ComfyError("ComfyUI spenta"), ValueError("LoRA mancante")])
+def test_gen_error(gen_requests, monkeypatch, error):
+    """Gli errori del motore si stampano ed escono con 1, senza traceback."""
+
+    def fail(*_):
+        raise error
+
+    monkeypatch.setattr(cli, "generate", fail)
+    result = runner.invoke(cli.app, ["gen", "--prompt", "x", "--seed", "1"])
+    assert result.exit_code == 1 and f"ERRORE  {error}" in result.output
