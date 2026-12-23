@@ -1,0 +1,43 @@
+# Parametri di base di `manga lora train` per sd-scripts (sdxl_train_network.py), per una GPU da 16 GB.
+# Per cambiarne qualcuno in un solo addestramento: manga lora train <progetto> <id> --config miei.toml
+# Checkpoint, dataset e file di uscita li aggiunge il comando.
+
+# --- LoRA ---
+network_module = "networks.lora"
+network_dim = 16      # rank: più alto = più dettagli, ma impara più facilmente a memoria le immagini
+network_alpha = 8
+# Solo la U-Net: per SDXL basta, e sd-scripts sconsiglia di addestrare i due text encoder insieme.
+network_train_unet_only = true
+
+# --- durata e velocità di apprendimento ---
+# Passi e non epoche: la durata non dipende da quante immagini si sono scelte.
+max_train_steps = 2000
+train_batch_size = 1
+learning_rate = 0.0001
+optimizer_type = "AdamW8bit"
+lr_scheduler = "cosine"
+min_snr_gamma = 5.0
+seed = 42
+
+# --- immagini e didascalie ---
+resolution = "1024,1024"
+enable_bucket = true  # immagini di formati diversi senza ritagliarle
+min_bucket_reso = 512
+max_bucket_reso = 2048
+caption_extension = ".txt"
+shuffle_caption = true
+keep_tokens = 1       # il trigger resta sempre in testa
+max_token_length = 225
+
+# --- memoria (16 GB) ---
+mixed_precision = "bf16"
+gradient_checkpointing = true
+cache_latents = true
+sdpa = true
+no_half_vae = true    # il VAE di SDXL a metà precisione può dare immagini nere
+max_data_loader_n_workers = 2
+persistent_data_loader_workers = true
+
+# --- file ---
+save_model_as = "safetensors"
+save_precision = "bf16"

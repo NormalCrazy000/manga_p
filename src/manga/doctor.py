@@ -9,6 +9,7 @@ import httpx
 
 from manga.config import Config, ModelEntry
 from manga.models import model_path, sha256_file
+from manga.training.train import SD_SCRIPTS, SETUP
 
 # Nodi custom richiesti, per nome della cartella in ComfyUI/custom_nodes.
 CUSTOM_NODES = [
@@ -103,6 +104,15 @@ def check_torch_cuda(python: Path) -> Check:
     return Check(name, True, f"torch {version}")
 
 
+def check_sd_scripts(path: Path = SD_SCRIPTS) -> Check:
+    """sd-scripts, che addestra le LoRA, è installato e il suo torch vede CUDA."""
+    if not (path / "sdxl_train_network.py").is_file():
+        return Check("sd-scripts", False, f"non installato in {path}", f"`{SETUP}`")
+    c = check_torch_cuda(path / ".venv/bin/python")
+    # Il suggerimento di check_torch_cuda riguarda l'ambiente di ComfyUI.
+    return Check("sd-scripts", c.ok, c.message, "" if c.ok else f"controlla nvidia-smi, poi rilancia `{SETUP}`")
+
+
 def check_comfyui(url: str, client: httpx.Client) -> Check:
     """ComfyUI risponde all'URL di config.yaml."""
     try:
@@ -159,6 +169,7 @@ def run_checks(cfg: Config, models: list[ModelEntry], client: httpx.Client) -> l
         check_comfyui(cfg.comfyui.url, client),
         *check_custom_nodes(cfg.comfyui.path),
         *check_models(cfg, models),
+        check_sd_scripts(),
     ]
 
 

@@ -16,8 +16,11 @@ ELEMENTS: dict[str, Mode] = {
     "panels/*/*": "pick-one",  # panels/<pagina>/<cella>
     "characters/*/candidates": "pick-one",
     "characters/*/dataset": "pick-many",
+    # Prova di una LoRA: si guardano tutte insieme, e si approva con `manga lora approve`.
+    "characters/*/lora/*": "pick-many",
     "props/*/candidates": "pick-one",
     "props/*/dataset": "pick-many",
+    "props/*/lora/*": "pick-many",
 }
 
 

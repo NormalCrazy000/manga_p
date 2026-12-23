@@ -6,7 +6,7 @@ from manga.schema import Id, SchemaModel
 
 
 class Lora(SchemaModel):
-    """LoRA approvata di un personaggio o oggetto; scritta da `manga lora approve` (punto 6)."""
+    """LoRA approvata di un personaggio o oggetto; scritta da `manga lora approve`."""
 
     name: str
     version: int = Field(ge=1)

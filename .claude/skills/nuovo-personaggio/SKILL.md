@@ -42,7 +42,7 @@ Nei comandi, `<cartella>` è `characters` per un personaggio e `props` per un og
    `projects/<progetto>/build/<cartella>/<id>/selected/`. Se sono troppo poche lo dice: torna al passo 2.
 
 Alla fine riepiloga scheda, canonico e numero di immagini scelte. Ricorda di versionare la scheda e
-`selections.yaml`, senza fare commit da solo.
+`selections.yaml`, senza fare commit da solo. Il passo successivo è la LoRA: vedi "LoRA" nel `README.md`.
 
 ## Review
 

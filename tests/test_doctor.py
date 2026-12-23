@@ -107,6 +107,22 @@ def test_torch_cuda_fails(monkeypatch, run):
     assert not c.ok and c.hint
 
 
+# --- sd-scripts ---------------------------------------------------------------------
+
+
+def test_sd_scripts(tmp_path, monkeypatch):
+    """sd-scripts assente o senza CUDA: ERRORE col comando di installazione; installato: OK."""
+    monkeypatch.setattr(doctor.subprocess, "run", fake_run("2.8.0+cu128 True\n"))
+    c = doctor.check_sd_scripts(tmp_path)
+    assert not c.ok and "setup_sd_scripts.sh" in c.hint
+    (tmp_path / "sdxl_train_network.py").touch()
+    c = doctor.check_sd_scripts(tmp_path)
+    assert c.ok and "2.8.0" in c.message
+    monkeypatch.setattr(doctor.subprocess, "run", fake_run("2.8.0+cu128 False\n"))
+    c = doctor.check_sd_scripts(tmp_path)
+    assert not c.ok and "setup_sd_scripts.sh" in c.hint
+
+
 # --- ComfyUI raggiungibile ------------------------------------------------------
 
 
