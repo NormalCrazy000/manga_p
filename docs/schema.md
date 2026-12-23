@@ -36,7 +36,7 @@ le regole degli id: minuscole, cifre, `-` e `_`);
 | `page.width_mm`, `page.height_mm`, `page.dpi` | `128`, `182`, `600` | formato di stampa (B6 a 600 dpi = 3024×4299 px) |
 | `checkpoint` | `noobai-xl-1.1` | nome del checkpoint in `models.yaml` |
 | `variants` | `4` | varianti generate per ogni vignetta (almeno 1) |
-| `auto_review` | `false` | `true`: Claude scarta le varianti con errori evidenti |
+| `auto_review` | `false` | `true`: le skill fanno scartare a Claude le varianti con errori evidenti, in vignette e dataset |
 | `fonts.speech`, `.thought`, `.shout`, `.narration` | Anime Ace / Comic Neue | file di font in `assets/fonts/` per tipo di battuta |
 
 ```yaml
@@ -207,11 +207,28 @@ panels/p001/1:
 
 ## Scarti: review.json
 
-File facoltativo accanto alle varianti di un elemento: nome dell'immagine → esito dell'auto-review.
-`discarded` è obbligatorio, `reason` è il motivo mostrato nella pagina; altri campi sono ignorati.
+File facoltativo accanto alle varianti di un elemento, scritto da `manga autoreview write`: nome
+dell'immagine → esito dell'auto-review.
+
+| Campo | Default | Descrizione |
+|---|---|---|
+| `discarded` | obbligatorio | `true` se e solo se almeno un controllo è `false` |
+| `reason` | `""` | motivo mostrato nella pagina; obbligatorio se scartata |
+| `checks` | obbligatorio | i cinque controlli, `false` = errore evidente |
+| `checks.traits` | obbligatorio | capelli, occhi, abiti e segni particolari come nelle schede |
+| `checks.anatomy` | obbligatorio | mani e arti |
+| `checks.characters` | obbligatorio | nessun personaggio mancante o in più |
+| `checks.color` | obbligatorio | niente colore nelle vignette `bw`; sempre `true` nei dataset, che sono a colori |
+| `checks.text` | obbligatorio | niente scritte o filigrane |
 
 ```json
-{"3f0c….png": {"discarded": true, "reason": "mano con sei dita"}}
+{
+  "3f0c….png": {
+    "discarded": true,
+    "reason": "mano con sei dita",
+    "checks": {"traits": true, "anatomy": false, "characters": true, "color": true, "text": true}
+  }
+}
 ```
 
 ## Controlli tra file

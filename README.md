@@ -271,7 +271,7 @@ a Ctrl+C. Mostra gli elementi che hanno immagini in `projects/<nome>/build/`:
 | `characters/<id>/dataset`, `props/<id>/dataset` | quante se ne vogliono |
 | `characters/<id>/lora/v<n>`, `props/<id>/lora/v<n>` | non serve: si approva con `manga lora approve` |
 
-Un clic sceglie la variante, un altro toglie la scelta. La nota si salva con "Salva nota". Le immagini scartate dall'auto-review
+Un clic sceglie la variante, un altro toglie la scelta. La nota si salva con "Salva nota". Le immagini scartate dall'[auto-review](#auto-review)
 restano visibili, sbiadite e con il motivo, e si possono scegliere lo stesso. "Rigenera" aggiunge
 tante varianti quante ne indica `variants` in `project.yaml`, con la stessa richiesta e seed nuovi:
 serve ComfyUI avviata, e non vale per i dataset e le prove delle LoRA. Se nel frattempo un altro
@@ -281,6 +281,25 @@ comando aggiunge immagini o scelte, ricarica la pagina per vederle.
 ogni volta tutti i numeri. Scelte e note
 finiscono in `projects/<nome>/selections.yaml`, da versionare
 (formato in [`docs/schema.md`](docs/schema.md#scelte-selectionsyaml)).
+
+### Auto-review
+
+Con `auto_review: true` in `project.yaml`, le skill `/genera-pagina` e `/nuovo-personaggio` fanno controllare a Claude
+Code le immagini prima di aprire la pagina di scelta: scarta quelle con errori evidenti e scrive il motivo. La scelta
+resta tua, anche tra le scartate. Con la skill `/auto-review` si può chiedere il controllo in qualsiasi momento. Claude
+Code usa l'abbonamento, non un'API a pagamento, ma le immagini guardate vengono inviate ad Anthropic.
+
+Controlla tratti e abiti rispetto alla scheda, mani e arti, personaggi mancanti o in più, colore nelle vignette in bianco e
+nero, scritte e filigrane. Valgono le vignette e i dataset di personaggi e oggetti. La skill usa due comandi:
+
+```bash
+uv run manga autoreview prepare mio-manga p001                      # immagini da controllare e aspetto atteso
+uv run manga autoreview prepare mio-manga characters/aiko/dataset
+uv run manga autoreview write mio-manga panels/p001/1 < esiti.json  # controlla e salva gli esiti
+```
+
+`prepare` elenca solo le immagini senza un esito: dopo "Rigenera" si guardano solo le nuove. Per ripetere tutto cancella
+il `review.json` dell'elemento (formato in [`docs/schema.md`](docs/schema.md#scarti-reviewjson)).
 
 ## Test
 
