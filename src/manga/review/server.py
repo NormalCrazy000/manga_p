@@ -93,7 +93,7 @@ class ReviewServer(ThreadingHTTPServer):
         with self.generate_lock:
             element = find_element(self.root, body.element)
             if element.mode != "pick-one":
-                raise ValueError(f"{element.id}: le immagini di un dataset non si rigenerano da qui")
+                raise ValueError(f"{element.id}: le immagini di un dataset o di una prova non si rigenerano da qui")
             used = {v.seed for v in element.variants}
             # Seed derivati anche qui: a parità di varianti esistenti si ottengono le stesse nuove.
             # L'id dell'elemento contiene già la cella: lo 0 riempie solo l'argomento panel.

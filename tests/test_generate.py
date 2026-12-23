@@ -214,6 +214,22 @@ def test_generate_ipadapter_pose(cfg, tmp_path, guides):
     assert {"ipadapter/ipadapter-1", "clip_vision/clip_vision-1", "controlnet/controlnet-1"} < set(meta["models"])
 
 
+def test_generate_lora_pose(cfg, lora_files, tmp_path, guides):
+    """LoRA e scheletro senza canonico: più LoRA in catena e ControlNet sui prompt."""
+    client = FakeClient()
+    loras = [Lora(name="aiko_v1", weight=0.8), Lora(name="ren_v1", weight=0.5)]
+    result = generate(req(loras=loras, controlnet=guides["controlnet"]), cfg, GUIDE_MODELS, tmp_path / "out", client)
+    wf = client.workflows[0]
+    sampler = nodes(wf, "KSampler")[0]
+    last = wf[sampler["model"][0]]["inputs"]
+    assert (last["lora_name"], wf[last["model"][0]]["inputs"]["lora_name"]) == ("ren_v1.safetensors", "aiko_v1.safetensors")
+    control = wf[sampler["positive"][0]]["inputs"]
+    assert client.uploads[0][wf[control["image"][0]]["inputs"]["image"]] == b"posa"
+    assert wf[control["positive"][0]]["inputs"]["clip"] == [sampler["model"][0], 1]
+    assert not nodes(wf, "IPAdapterAdvanced")
+    assert json.loads(result.path.with_suffix(".json").read_text())["workflow"]["name"] == "lora_pose"
+
+
 def test_generate_ipadapter_only(cfg, tmp_path, guides):
     """Senza scheletro (oggetti) il ControlNet non serve, nemmeno in models.yaml."""
     client = FakeClient()

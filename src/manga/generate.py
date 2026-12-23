@@ -77,8 +77,8 @@ class GenRequest(_RequestModel):
     # Il modello lavora su blocchi di 8 pixel.
     width: int = Field(1024, ge=16, multiple_of=8)
     height: int = Field(1024, ge=16, multiple_of=8)
-    # ipadapter vale da solo o con un controlnet openpose; le altre combinazioni e regions
-    # fanno già parte della richiesta, ma i loro workflow arrivano al punto 7.
+    # ipadapter vale da solo o con un controlnet openpose, che vale anche con delle LoRA; le altre
+    # combinazioni e regions fanno già parte della richiesta, ma i loro workflow arrivano al punto 7.
     controlnet: ControlNet | None = None
     ipadapter: IPAdapter | None = None
     regions: list[Region] | None = None
@@ -150,7 +150,7 @@ def build_workflow(
     if request.ipadapter:
         name = "ipadapter_pose" if request.controlnet else "ipadapter"
     else:
-        name = "txt2img_lora" if request.loras else "txt2img"
+        name = ("lora_pose" if request.controlnet else "txt2img_lora") if request.loras else "txt2img"
     template = json.loads(_template(name).read_text())
     lora_node = template.pop("lora", None)
     # I segnaposto del template hanno i nomi dei campi della richiesta.
@@ -170,7 +170,9 @@ def build_workflow(
 def _unsupported(request: GenRequest) -> list[str]:
     """Campi della richiesta per cui non c'è ancora un workflow."""
     fields = []
-    if request.controlnet and (request.controlnet.type != "openpose" or not request.ipadapter):
+    if request.controlnet and (
+        request.controlnet.type != "openpose" or not (request.ipadapter or request.loras)
+    ):
         fields.append("controlnet")
     if request.loras and request.ipadapter:
         fields.append("loras con ipadapter")

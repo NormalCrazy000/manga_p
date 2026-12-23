@@ -121,7 +121,7 @@ def load_sheet(root: Path, id_: str) -> Sheet:
     return Sheet(kinds[0], data)
 
 
-def _outfits(sheet: Sheet) -> list[list[str]]:
+def outfits(sheet: Sheet) -> list[list[str]]:
     """Tag di ogni outfit; uno solo, vuoto, se la scheda non ne ha."""
     return list(getattr(sheet.data, "outfits", {}).values()) or [[]]
 
@@ -135,7 +135,7 @@ def _prompts(sheet: Sheet, outfit: list[str], tags: list[str]) -> dict[str, str]
 
 def candidate_requests(project: str, sheet: Sheet, checkpoint: str) -> list[GenRequest]:
     """Ritratti tra cui scegliere il canonico: stessa richiesta, seed diversi, primo outfit della scheda."""
-    prompts = _prompts(sheet, _outfits(sheet)[0], _FRONT if sheet.kind == "characters" else ["straight-on"])
+    prompts = _prompts(sheet, outfits(sheet)[0], _FRONT if sheet.kind == "characters" else ["straight-on"])
     width, height = CANONICAL_SIZE
     return [
         GenRequest(
@@ -154,14 +154,14 @@ def dataset_requests(
     project: str, sheet: Sheet, checkpoint: str, canonical: Path, poses: Path
 ) -> list[GenRequest]:
     """Piano del dataset: ogni inquadratura PER_SHOT volte, con l'aspetto preso dal canonico."""
-    outfits = _outfits(sheet)
+    clothes = outfits(sheet)
     is_character = sheet.kind == "characters"
     width, height = DATASET_SIZE if is_character else CANONICAL_SIZE
     requests = []
     for i, shot in enumerate(CHARACTER_SHOTS if is_character else PROP_SHOTS):
         for variant in range(PER_SHOT):
             # Gli outfit si alternano, così la LoRA non lega il personaggio a un solo abito.
-            outfit = outfits[(i + variant) % len(outfits)]
+            outfit = clothes[(i + variant) % len(clothes)]
             requests.append(
                 GenRequest(
                     **_prompts(sheet, outfit, shot.tags),
@@ -179,16 +179,17 @@ def dataset_requests(
     return requests
 
 
-def _write_canonical(path: Path, canonical: str) -> None:
-    """Scrive canonical_image nella scheda, conservando commenti e ordine dei campi.
+def write_field(root: Path, sheet: Sheet, field: str, value: object) -> None:
+    """Scrive un campo nella scheda, conservando commenti e ordine dei campi.
 
     L'indentazione degli elenchi su più righe può cambiare: ruamel usa la sua per tutto il file.
     """
+    path = root / sheet.kind / f"{sheet.data.id}.yaml"
     yaml = YAML()
     yaml.preserve_quotes = True
     yaml.width = 4096  # non spezza le righe lunghe dell'utente
     data = yaml.load(path)
-    data["canonical_image"] = canonical
+    data[field] = value
     # Scrittura in due passi: un'interruzione a metà non perde la scheda.
     tmp = path.with_name(f"{path.name}.tmp")
     with tmp.open("w", encoding="utf-8") as f:
@@ -214,7 +215,7 @@ def fix_canonical(root: Path, sheet: Sheet) -> Path:
     (root / canonical).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, root / canonical)
     if sheet.data.canonical_image != canonical:
-        _write_canonical(root / sheet.kind / f"{sheet.data.id}.yaml", canonical)
+        write_field(root, sheet, "canonical_image", canonical)
     return root / canonical
 
 

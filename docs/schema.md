@@ -55,7 +55,7 @@ variants: 4
 | `outfits` | nessuno | nome dell'outfit → tag degli abiti |
 | `marks` | `[]` | segni particolari |
 | `negative` | `[]` | tag da evitare sempre |
-| `lora` | vuoto | `{name, version, trigger, weight}`; la scrive `manga lora approve` (punto 6). `version` ≥ 1, `weight` default `1.0` |
+| `lora` | vuoto | `{name, version, trigger, weight}`; la scrive `manga lora approve`; il file è `models/loras/<name>_v<version>.safetensors`. `version` ≥ 1, `weight` default `1.0` |
 | `canonical_image` | vuoto | ritratto canonico scelto, relativo alla cartella del progetto; lo scrive `manga character dataset` |
 
 ```yaml
@@ -189,7 +189,7 @@ vanno persi. Per ogni elemento (il percorso della sua cartella in `build/`):
 
 | Campo | Default | Descrizione |
 |---|---|---|
-| `chosen` | `[]` | varianti scelte: una sola, tranne per i `dataset` |
+| `chosen` | `[]` | varianti scelte: una sola, tranne per i `dataset` e le prove delle LoRA |
 | `chosen[].file` | obbligatorio | immagine, relativa alla cartella del progetto |
 | `chosen[].seed`, `chosen[].key` | obbligatori | seed e chiave di cache, per ritrovarla o rigenerarla |
 | `chosen[].date` | obbligatorio | quando è stata scelta |

@@ -25,12 +25,17 @@ from manga.review.variants import find_element, list_elements
 from manga.schema import ID_PATTERN
 from manga.schema.project import Project
 from manga.selections import choose
+from manga.training.caption import load_tagger, write_captions
+from manga.training.evaluate import approve, evaluation_requests
+from manga.training.train import check_vram, latest_version, train
 
 app = typer.Typer(no_args_is_help=True, help="Pipeline locale per creare manga da YAML.")
 models_app = typer.Typer(no_args_is_help=True, help="Gestione dei modelli in models_dir.")
 app.add_typer(models_app, name="models")
 character_app = typer.Typer(no_args_is_help=True, help="Creazione di personaggi e oggetti.")
 app.add_typer(character_app, name="character")
+lora_app = typer.Typer(no_args_is_help=True, help="Addestramento delle LoRA di personaggi e oggetti.")
+app.add_typer(lora_app, name="lora")
 
 # config.yaml, models.yaml, projects/ e assets/ stanno alla radice del repo: i comandi si lanciano da lì.
 CONFIG = Path("config.yaml")
@@ -55,7 +60,7 @@ def doctor_cmd(
         False, "--smoke", help="Genera anche un'immagine di prova in build/smoke.png."
     ),
 ) -> None:
-    """Verifica driver NVIDIA, CUDA, ComfyUI, nodi custom e modelli."""
+    """Verifica driver NVIDIA, CUDA, ComfyUI, nodi custom, modelli e sd-scripts."""
     cfg, models = _load()
     client = httpx.Client()
     checks = run_checks(cfg, models, client)
@@ -281,3 +286,81 @@ def character_dataset(nome: str = _PROGETTO, id_: str = _ID) -> None:
             f"ora scegli    almeno {MIN_CHOSEN[sheet.kind]} immagini con manga review {nome} --target {element}, "
             "poi ripeti questo comando (le scelte fatte con un canonico o una scheda precedenti non contano)"
         )
+
+
+@lora_app.command("caption")
+def lora_caption(nome: str = _PROGETTO, id_: str = _ID) -> None:
+    """Scrive le didascalie delle immagini di selected/, senza i tratti fissi; sostituisce quelle esistenti."""
+    root = _project_dir(nome)
+    cfg, models = _load()
+    try:
+        count = write_captions(root, load_sheet(root, id_), load_tagger(cfg, models))
+    except (ValueError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"scritte       {count} didascalie, da correggere a mano se serve")
+    typer.echo(f"ora addestra  manga lora train {nome} {id_}")
+
+
+@lora_app.command("train")
+def lora_train(
+    nome: str = _PROGETTO,
+    id_: str = _ID,
+    config: Path | None = typer.Option(
+        None, "--config", help="TOML con i parametri da cambiare rispetto ad assets/training/sdxl_character.toml."
+    ),
+) -> None:
+    """Addestra una nuova versione della LoRA in models/loras/, senza toccare le precedenti."""
+    root = _project_dir(nome)
+    cfg, models = _load()
+    try:
+        name = _load_settings(root).checkpoint
+        sheet = load_sheet(root, id_)
+        checkpoint = next((m for m in models if m.folder == "checkpoints" and m.name == name), None)
+        if checkpoint is None:
+            raise ValueError(f"checkpoint {name} non presente in models.yaml")
+        check_vram(cfg.comfyui.url, httpx.Client())
+        path = train(root, sheet, cfg, checkpoint, config)
+    # OSError: il file di --config non si legge.
+    except (ValueError, OSError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"addestrata    {path}")
+    typer.echo(f"ora prova     manga lora test {nome} {id_}")
+
+
+@lora_app.command("test")
+def lora_test(nome: str = _PROGETTO, id_: str = _ID) -> None:
+    """Genera 4 immagini di prova con l'ultima versione della LoRA."""
+    root = _project_dir(nome)
+    cfg, _ = _load()
+    try:
+        project = _load_settings(root)
+        sheet = load_sheet(root, id_)
+        version = latest_version(cfg.models_dir, id_, nome)
+        if not version:
+            raise ValueError(f"nessuna LoRA di {id_} per {nome}: manga lora train {nome} {id_}")
+        # Una cartella per versione, così si confrontano nella pagina.
+        element = f"{sheet.element}/lora/v{version}"
+        requests = evaluation_requests(nome, sheet, project.checkpoint, version, POSES)
+        _generate_all(requests, root / "build" / element)
+    except (ValueError, ProjectError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"ora guardale  manga review {nome} --target {element}")
+    typer.echo(f"se va bene    manga lora approve {nome} {id_} {version}")
+
+
+@lora_app.command("approve")
+def lora_approve(
+    nome: str = _PROGETTO, id_: str = _ID, versione: int = typer.Argument(help="Versione da usare nelle vignette.")
+) -> None:
+    """Scrive nella scheda la versione della LoRA che le vignette useranno."""
+    root = _project_dir(nome)
+    cfg, _ = _load()
+    try:
+        approve(root, load_sheet(root, id_), cfg.models_dir, versione)
+    except (ValueError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"approvata     {id_} v{versione}")

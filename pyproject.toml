@@ -6,6 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "httpx",
+    "numpy",
+    "onnxruntime-gpu[cuda,cudnn]",
+    "pillow",
     "pydantic",
     "ruamel.yaml",
     "typer",

@@ -119,7 +119,7 @@ function elementNode(initial, count) {
   });
 
   regenerate.textContent = label;
-  // Le immagini di un dataset hanno richieste diverse tra loro: il server non le rigenera.
+  // Le immagini di un dataset o di una prova hanno richieste diverse tra loro: il server non le rigenera.
   regenerate.hidden = element.mode === "pick-many";
   regenerate.addEventListener("click", async () => {
     regenerate.disabled = true;

@@ -12,6 +12,7 @@ from manga.characters.sheet import load_sheet
 from manga.comfy.client import ComfyError
 from manga.generate import Generated
 from manga.review.server import ReviewServer
+from manga.review.variants import find_element
 from manga.selections import load_selections
 
 runner = CliRunner()
@@ -311,4 +312,67 @@ def test_character_flow(character):
 def test_character_error(character, command, args):
     """Progetto o scheda inesistenti: errore senza traceback."""
     result = runner.invoke(cli.app, ["character", command, *args])
+    assert result.exit_code == 1 and "ERRORE" in result.output
+
+
+# --- manga lora ---------------------------------------------------------------------
+
+
+def test_lora_flow(character, project, monkeypatch):
+    """Didascalie → addestramento → prova → approvazione, col passo successivo stampato."""
+    selected = character / "build/characters/protagonista/selected"
+    selected.mkdir(parents=True)
+    for name in ("canonical", "a"):
+        (selected / f"{name}.png").touch()
+    monkeypatch.setattr(cli, "load_tagger", lambda cfg, models: lambda path: ["smile"])
+    result = runner.invoke(cli.app, ["lora", "caption", "prova", "protagonista"])
+    assert result.exit_code == 0 and "2 didascalie" in result.output, result.output
+    assert (selected / "a.txt").read_text() == "protagonista, smile\n"
+
+    test = ["lora", "test", "prova", "protagonista"]
+    result = runner.invoke(cli.app, test)
+    assert result.exit_code == 1 and "manga lora train" in result.output
+
+    lora = project / "models/loras/protagonista_v1.safetensors"
+
+    def fake_train(root, sheet, cfg, checkpoint, overrides):
+        assert (checkpoint.name, overrides) == ("base", Path("miei.toml"))
+        lora.parent.mkdir(parents=True)
+        lora.touch()
+        lora.with_suffix(".json").write_text('{"project": "prova"}')
+        return lora
+
+    monkeypatch.setattr(cli, "check_vram", lambda url, client: None)
+    monkeypatch.setattr(cli, "train", fake_train)
+    result = runner.invoke(cli.app, ["lora", "train", "prova", "protagonista", "--config", "miei.toml"])
+    assert result.exit_code == 0 and "protagonista_v1" in result.output, result.output
+
+    result = runner.invoke(cli.app, test)
+    assert result.exit_code == 0 and "[4/4]" in result.output, result.output
+    assert "--target characters/protagonista/lora/v1" in result.output
+    assert "manga lora approve prova protagonista 1" in result.output
+    # Le immagini di prova si vedono nella pagina di scelta.
+    assert len(find_element(character, "characters/protagonista/lora/v1").variants) == 4
+
+    result = runner.invoke(cli.app, ["lora", "approve", "prova", "protagonista", "1"])
+    assert result.exit_code == 0, result.output
+    assert load_sheet(character, "protagonista").data.lora.version == 1
+
+
+def test_lora_train_vram(character, monkeypatch):
+    """Con ComfyUI che occupa la memoria l'addestramento non parte."""
+
+    def busy(url, client):
+        raise ValueError("ComfyUI occupa 6 GB")
+
+    monkeypatch.setattr(cli, "check_vram", busy)
+    monkeypatch.setattr(cli, "train", lambda *_: pytest.fail("non deve partire"))
+    result = runner.invoke(cli.app, ["lora", "train", "prova", "protagonista"])
+    assert result.exit_code == 1 and "ERRORE  ComfyUI occupa" in result.output
+
+
+@pytest.mark.parametrize("args", [["caption"], ["train"], ["test"], ["approve", "1"]])
+def test_lora_unknown_sheet(character, args):
+    """Scheda inesistente: errore senza traceback, in ogni comando."""
+    result = runner.invoke(cli.app, ["lora", args[0], "prova", "assente", *args[1:]])
     assert result.exit_code == 1 and "ERRORE" in result.output

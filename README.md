@@ -79,14 +79,23 @@ I file già presenti con l'hash giusto vengono saltati. Il comando scrive anche 
 sezione `manga` di `extra_model_paths.yaml` di ComfyUI (le altre sezioni restano), così
 ComfyUI vede i modelli: riavviala dopo il primo download.
 
-### 5. Verifica
+### 5. sd-scripts (per addestrare le LoRA)
+
+```bash
+bash scripts/setup_sd_scripts.sh
+```
+
+Installa [kohya-ss sd-scripts](https://github.com/kohya-ss/sd-scripts), a una versione bloccata, in `tools/sd-scripts`
+(ignorata da git) con un ambiente Python suo. Serve solo ai comandi `manga lora train`; scarica alcuni GB.
+
+### 6. Verifica
 
 ```bash
 uv run manga doctor
 ```
 
 Controlla modulo kernel `nvidia`, `nvidia-smi`, VRAM, torch CUDA nell'ambiente di
-ComfyUI, ComfyUI raggiungibile, nodi custom e modelli (presenza e sha256). Ogni controllo
+ComfyUI, ComfyUI raggiungibile, nodi custom, modelli (presenza e sha256) e sd-scripts. Ogni controllo
 stampa `OK` o `ERRORE` con un suggerimento; esce con codice 1 se qualcosa non va.
 Non corregge nulla da solo.
 
@@ -160,6 +169,38 @@ rilancia prima `candidates` e scegli di nuovo il canonico: quello vecchio mostra
 Le immagini superate restano nelle pagine di scelta: per toglierle cancella la cartella `candidates/` o
 `dataset/` prima di ripetere il suo comando.
 
+### LoRA
+
+La LoRA insegna al modello l'aspetto del personaggio o dell'oggetto e lo lega a una parola, il trigger, uguale
+all'id della scheda. Con le immagini in `selected/`:
+
+```bash
+uv run manga lora caption mio-manga aiko     # didascalie delle immagini
+uv run manga lora train mio-manga aiko       # nuova versione: models/loras/aiko_v1.safetensors
+uv run manga lora test mio-manga aiko        # 4 immagini di prova con l'ultima versione
+uv run manga review mio-manga --target characters/aiko/lora   # confronta le versioni
+uv run manga lora approve mio-manga aiko 1   # scrive la versione 1 nella scheda
+```
+
+- **`caption`** scrive un `.txt` accanto a ogni immagine: il trigger e i tag trovati dal tagger WD14, senza quelli
+  dei tratti fissi (`appearance` e `marks` della scheda, capelli, occhi, corporatura), che così si legano al trigger.
+  Abiti, espressioni, pose e sfondo restano scritti. I file si possono correggere a mano, ma ripetere il comando li
+  sostituisce. Se cambi le immagini scelte, ripetilo prima di addestrare.
+- **`train`** addestra anche sul ritratto canonico. ComfyUI deve essere chiusa o senza modelli in memoria: se è
+  accesa e la GPU è occupata, il comando si ferma e dice come liberarla. Le versioni precedenti non si sovrascrivono mai; accanto a ogni
+  LoRA un `.json` riporta sha256, checkpoint, immagini e parametri usati.
+- **`test`** usa inquadrature e seed sempre uguali, e nel prompt solo il trigger senza i tratti: se l'aspetto non è
+  quello del canonico, la LoRA non lo ha imparato. Serve ComfyUI avviata.
+- **`approve`** scrive `lora` nella scheda, con peso 1.0: se lo avevi ritoccato a mano, va reimpostato. Si può
+  approvare di nuovo una versione precedente.
+
+`models/loras/` è comune a tutti i progetti: due personaggi con lo stesso id si dividono la numerazione, ma `test` e
+`approve` accettano solo le LoRA addestrate per quel progetto.
+
+I parametri di base, per 16 GB di memoria, sono in `assets/training/sdxl_character.toml`. Per cambiarne alcuni passa
+un file con solo quelli: `manga lora train mio-manga aiko --config miei.toml`. Attenzione ai refusi: sd-scripts ignora
+in silenzio un parametro che non conosce.
+
 ### Pose
 
 `assets/poses/` contiene gli scheletri OpenPose, 832×1216: `<nome>.json` con i 18 punti del corpo e
@@ -186,11 +227,12 @@ a Ctrl+C. Mostra gli elementi che hanno immagini in `projects/<nome>/build/`:
 | `panels/<pagina>/<cella>` | una variante per vignetta |
 | `characters/<id>/candidates`, `props/<id>/candidates` | un'immagine |
 | `characters/<id>/dataset`, `props/<id>/dataset` | quante se ne vogliono |
+| `characters/<id>/lora/v<n>`, `props/<id>/lora/v<n>` | non serve: si approva con `manga lora approve` |
 
 Un clic sceglie la variante, un altro toglie la scelta. La nota si salva con "Salva nota". Le immagini scartate dall'auto-review
 restano visibili, sbiadite e con il motivo, e si possono scegliere lo stesso. "Rigenera" aggiunge
 tante varianti quante ne indica `variants` in `project.yaml`, con la stessa richiesta e seed nuovi:
-serve ComfyUI avviata, e non vale per i dataset. Se nel frattempo un altro
+serve ComfyUI avviata, e non vale per i dataset e le prove delle LoRA. Se nel frattempo un altro
 comando aggiunge immagini o scelte, ricarica la pagina per vederle.
 
 `manga select` usa i numeri mostrati nella pagina e sostituisce la scelta precedente: per un dataset indica
