@@ -275,3 +275,26 @@ Si usa in una sessione separata; lo YAML resta l'input ufficiale della pipeline.
 ### Modifiche
 - `.claude/skills/testo-a-yaml/SKILL.md` con esempi di input e output.
 - Test: un esempio di testo in `tests/fixtures/` il cui YAML atteso supera `manga validate`.
+
+## 13. model-security: Sicurezza dei modelli e delle librerie
+
+Riduce i danni che un modello o una libreria compromessi possono fare: l'addestramento gira isolato e ciò che si scarica è bloccato a versioni note.
+Il punto 6 separa solo gli ambienti Python: sd-scripts gira ancora con tutti i permessi dell'utente.
+
+### Decisioni
+- Isolamento dell'addestramento: sd-scripts gira in un container Docker con accesso alla GPU (NVIDIA Container Toolkit), utente non root, senza rete e senza privilegi aggiuntivi.
+- Il container vede solo ciò che serve: checkpoint, immagini e didascalie in sola lettura; in scrittura solo la cartella `build/<elemento>/training/` del progetto. Mai la home, il repo intero o il socket di Docker.
+- Senza rete i due tokenizer di SDXL, che sd-scripts scarica al primo avvio, si mettono nell'immagine durante la costruzione (`tokenizer_cache_dir`).
+- Librerie di sd-scripts bloccate tutte, anche quelle indirette, con versione e hash; immagine di base indicata con il suo digest.
+- `manga lora train` usa il container; senza Docker o senza GPU nel container si ferma e dice cosa manca, non ripiega da solo sull'esecuzione non isolata.
+- Modelli: preferire `.safetensors`, che contiene solo dati. I `.pt` possono eseguire codice e lo sha256 garantisce solo che il file sia quello previsto: il rilevatore di volti si converte una volta in ONNX, dentro un container senza rete, e si usa quello dove possibile.
+- Nodi custom di ComfyUI: commit bloccati ed elencati nel repo; `manga doctor` avvisa se quelli installati sono diversi, senza modificarli.
+- ComfyUI resta fuori dal container: è l'installazione esistente dell'utente (punto 1). È il rischio principale che rimane, e il README lo dice.
+
+### Modifiche
+- `docker/sd-scripts/Dockerfile` e `docker/sd-scripts/requirements.lock`; `scripts/setup_sd_scripts.sh` costruisce l'immagine al posto dell'ambiente in `tools/sd-scripts`.
+- `src/manga/training/train.py`: avvio nel container e percorsi della configurazione visti dal suo interno.
+- `models.yaml`: rilevatore di volti in ONNX (da verificare con FaceDetailer, che oggi carica il `.pt`).
+- `custom_nodes.yaml` con URL e commit dei nodi richiesti; `src/manga/doctor.py` controlla nodi, Docker e GPU nel container.
+- README: setup di Docker, cosa è isolato e cosa no.
+- Test: comando del container (cartelle montate, sola lettura, nessuna rete), percorsi nella configurazione, Docker assente, nodi con commit diverso.
