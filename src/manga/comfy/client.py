@@ -26,11 +26,16 @@ class ComfyClient:
         self.http = http or httpx.Client(timeout=_RESPONSE_TIMEOUT)
         self.timeout = timeout
 
-    def run(self, workflow: dict) -> list[bytes]:
-        """Esegue il workflow e restituisce le immagini prodotte, come file PNG."""
+    def run(self, workflow: dict, uploads: dict[str, bytes] | None = None) -> list[bytes]:
+        """Esegue il workflow e restituisce le immagini prodotte, come file PNG.
+
+        uploads: nome → PNG delle immagini che i nodi LoadImage del workflow leggono.
+        """
         client_id = uuid.uuid4().hex
         ws_url = f"{self.url.replace('http', 'ws', 1)}/ws?clientId={client_id}"
         try:
+            for name, data in (uploads or {}).items():
+                self._upload(name, data)
             # Il websocket si apre prima di accodare, così nessun messaggio va perso.
             # Niente ping: mentre carica un modello ComfyUI può non rispondere per molti
             # secondi, e la connessione verrebbe chiusa a metà di una generazione valida.
@@ -61,6 +66,13 @@ class ComfyClient:
                 f"ComfyUI a {self.url} non raggiungibile ({e}): "
                 "avviala con `.venv/bin/python main.py` nella sua cartella"
             ) from e
+
+    def _upload(self, name: str, data: bytes) -> None:
+        """Mette un'immagine nella cartella input/ di ComfyUI, al posto di una con lo stesso nome."""
+        r = self.http.post(
+            f"{self.url}/upload/image", files={"image": (name, data, "image/png")}, data={"overwrite": "true"}
+        )
+        r.raise_for_status()
 
     def _queue(self, workflow: dict, client_id: str) -> str:
         """Accoda il workflow e restituisce il suo prompt_id."""

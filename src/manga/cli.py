@@ -6,6 +6,14 @@ from pathlib import Path
 import httpx
 import typer
 
+from manga.characters.sheet import (
+    MIN_CHOSEN,
+    candidate_requests,
+    dataset_requests,
+    fix_canonical,
+    load_sheet,
+    select_dataset,
+)
 from manga.comfy.client import ComfyClient, ComfyError
 from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
@@ -21,12 +29,15 @@ from manga.selections import choose
 app = typer.Typer(no_args_is_help=True, help="Pipeline locale per creare manga da YAML.")
 models_app = typer.Typer(no_args_is_help=True, help="Gestione dei modelli in models_dir.")
 app.add_typer(models_app, name="models")
+character_app = typer.Typer(no_args_is_help=True, help="Creazione di personaggi e oggetti.")
+app.add_typer(character_app, name="character")
 
 # config.yaml, models.yaml, projects/ e assets/ stanno alla radice del repo: i comandi si lanciano da lì.
 CONFIG = Path("config.yaml")
 MODELS = Path("models.yaml")
 PROJECTS = Path("projects")
 LAYOUTS = Path("assets/layouts")
+POSES = Path("assets/poses")
 
 
 def _load():
@@ -147,6 +158,18 @@ def validate(nome: str = typer.Argument(help="Nome del progetto in projects/."))
     )
 
 
+def _load_settings(root: Path) -> Project:
+    """Carica solo project.yaml: un errore in una pagina dello storyboard non blocca gli altri comandi."""
+    path = root / "project.yaml"
+    if not path.exists():
+        raise ProjectError([f"{path}: file mancante"])
+    errors: list[str] = []
+    project, _ = load_yaml(path, Project, errors)
+    if project is None:
+        raise ProjectError(errors)
+    return project
+
+
 @app.command()
 def review(
     nome: str = typer.Argument(help="Nome del progetto in projects/."),
@@ -158,13 +181,7 @@ def review(
     root = _project_dir(nome)
     cfg, models = _load()
     try:
-        # Basta project.yaml: un errore in una pagina dello storyboard non impedisce di scegliere.
-        if not (root / "project.yaml").exists():
-            raise ProjectError([f"{root / 'project.yaml'}: file mancante"])
-        errors: list[str] = []
-        project, _ = load_yaml(root / "project.yaml", Project, errors)
-        if project is None:
-            raise ProjectError(errors)
+        project = _load_settings(root)
         if not list_elements(root, target):
             raise ValueError(f"nessuna variante da scegliere in {root / 'build' / (target or '')}")
     except (ValueError, ProjectError) as e:
@@ -206,3 +223,61 @@ def select(
         raise typer.Exit(1)
     for file in files:
         typer.echo(f"scelta        {element.folder / file}")
+
+
+def _generate_all(requests: list[GenRequest], out_dir: Path) -> set[str]:
+    """Genera le immagini mancanti stampando l'avanzamento; restituisce le chiavi di tutte.
+
+    Se si interrompe, il comando ripetuto riparte dall'immagine a cui era arrivato.
+    """
+    cfg, models = _load()
+    client = ComfyClient(cfg.comfyui.url)
+    keys = set()
+    for i, request in enumerate(requests, 1):
+        result = generate(request, cfg, models, out_dir, client)
+        keys.add(result.path.stem)
+        typer.echo(f"{'già presente' if result.cached else 'generata':<13} [{i}/{len(requests)}] {result.path}")
+    return keys
+
+
+_PROGETTO = typer.Argument(help="Nome del progetto in projects/.")
+_ID = typer.Argument(metavar="ID", help="Id della scheda in characters/ o props/.")
+
+
+@character_app.command("candidates")
+def character_candidates(nome: str = _PROGETTO, id_: str = _ID) -> None:
+    """Genera dalla scheda i 12 candidati tra cui scegliere l'immagine canonica."""
+    root = _project_dir(nome)
+    try:
+        project = _load_settings(root)
+        sheet = load_sheet(root, id_)
+        element = f"{sheet.element}/candidates"
+        _generate_all(candidate_requests(nome, sheet, project.checkpoint), root / "build" / element)
+    except (ValueError, ProjectError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"ora scegli    manga review {nome} --target {element}")
+
+
+@character_app.command("dataset")
+def character_dataset(nome: str = _PROGETTO, id_: str = _ID) -> None:
+    """Fissa il canonico scelto e genera il dataset; ripetuto dopo la scelta, copia le immagini in selected/."""
+    root = _project_dir(nome)
+    try:
+        project = _load_settings(root)
+        sheet = load_sheet(root, id_)
+        canonical = fix_canonical(root, sheet)
+        element = f"{sheet.element}/dataset"
+        requests = dataset_requests(nome, sheet, project.checkpoint, canonical, POSES)
+        keys = _generate_all(requests, root / "build" / element)
+        count = select_dataset(root, sheet, keys)
+    except (ValueError, ProjectError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    if count:
+        typer.echo(f"pronte        {count} immagini in {canonical.parent}")
+    else:
+        typer.echo(
+            f"ora scegli    almeno {MIN_CHOSEN[sheet.kind]} immagini con manga review {nome} --target {element}, "
+            "poi ripeti questo comando (le scelte fatte con un canonico o una scheda precedenti non contano)"
+        )

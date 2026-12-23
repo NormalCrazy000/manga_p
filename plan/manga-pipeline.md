@@ -172,6 +172,26 @@ Include la skill Claude `/genera-pagina`.
 - `.claude/skills/genera-pagina/SKILL.md`.
 - Test: composizione del prompt dalle schede, calcolo di dimensioni e maschere, scelta del workflow, salto delle vignette già scelte.
 
+## 7b. pose-extract: Posa riutilizzabile estratta da un'immagine
+
+Ricava lo scheletro da una vignetta riuscita o da una foto e lo aggiunge alla libreria di pose, per riusare la stessa posa in altre vignette.
+Serve quando una posa descritta a testo libero è venuta bene e la si vuole ripetere; il numero 7b lascia invariati i punti successivi.
+
+### Decisioni
+- Tutto in locale: estrazione con il nodo DWPose di `comfyui_controlnet_aux` (già richiesto dal punto 1) via ComfyUI; solo corpo, senza mani né volto.
+- Si salva in `assets/poses/<nome>.json` nel formato della libreria del punto 5: tela 832×1216, una sola persona, 18 punti in pixel. Le coordinate del nodo si convertono (verificare se sono normalizzate) e lo scheletro si scala sulla tela senza deformarlo.
+- Il PNG non è quello del nodo: si disegna dal JSON con lo stesso codice di `scripts/render_poses.py`, così tutte le pose hanno lo stesso stile e un JSON si può ritoccare a mano.
+- Errore chiaro se nell'immagine non c'è nessuna persona o ce n'è più di una.
+- Una posa esistente non si sovrascrive senza `--force`: cambiarla fa rigenerare le immagini che la usano.
+- La posa nuova si usa nelle vignette con `pose: <nome>`; non entra da sola nel dataset dei personaggi.
+
+### Modifiche
+- `src/manga/poses.py` (estrazione, conversione, disegno del PNG; `scripts/render_poses.py` riusa lo stesso disegno; Pillow diventa dipendenza del pacchetto).
+- `src/manga/workflows/dwpose.json`; il client di ComfyUI restituisce anche il JSON della posa (`openpose_json`), non solo le immagini.
+- Comando `manga pose extract <immagine> <nome> [--force]`.
+- README, sezione "Pose".
+- Test: conversione e scala delle coordinate, punti non visibili, nessuna o più persone, nome non valido, posa già esistente.
+
 ## 8. auto-review: Scarto automatico delle varianti da parte di Claude
 
 Modalità opzionale (`auto_review: true` in `project.yaml`) in cui Claude Code guarda le varianti generate e scarta quelle con errori evidenti, motivando ogni scarto.

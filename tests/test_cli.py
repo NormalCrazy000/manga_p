@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from conftest import write_variant
 from manga import cli, doctor
+from manga.characters.sheet import load_sheet
 from manga.comfy.client import ComfyError
 from manga.generate import Generated
 from manga.review.server import ReviewServer
@@ -249,4 +250,65 @@ def test_review(reviewed, monkeypatch):
 def test_review_error(reviewed, args):
     """Senza varianti da mostrare o senza progetto il server non parte."""
     result = runner.invoke(cli.app, ["review", *args])
+    assert result.exit_code == 1 and "ERRORE" in result.output
+
+
+# --- manga character ----------------------------------------------------------------
+
+
+@pytest.fixture
+def character(project, monkeypatch):
+    """Progetto "prova" con la scheda protagonista e un motore finto che scrive le varianti."""
+    root = project / "projects/prova"
+    runner.invoke(cli.app, ["new", "prova"])
+    # Il progetto di esempio usa il checkpoint di default, qui assente.
+    (root / "project.yaml").write_text("title: Prova\ncheckpoint: base\n")
+
+    def fake(request, cfg, models, out_dir, client):
+        # Come il motore: una chiave per richiesta e nessuna riscrittura delle immagini già fatte.
+        key = f"k{request.seed}"
+        cached = (out_dir / f"{key}.png").exists()
+        if not cached:
+            write_variant(out_dir, key, request.seed, seed=request.seed)
+        return Generated(out_dir / f"{key}.png", cached)
+
+    monkeypatch.setattr(cli, "generate", fake)
+    return root
+
+
+def test_character_flow(character):
+    """Candidati → canonico → dataset → scelte in selected/, con il passo successivo stampato."""
+    result = runner.invoke(cli.app, ["character", "candidates", "prova", "protagonista"])
+    assert result.exit_code == 0, result.output
+    assert "[12/12]" in result.output
+    assert "manga review prova --target characters/protagonista/candidates" in result.output
+
+    dataset = ["character", "dataset", "prova", "protagonista"]
+    result = runner.invoke(cli.app, dataset)
+    assert result.exit_code == 1 and "ERRORE" in result.output and "scegli" in result.output
+
+    runner.invoke(cli.app, ["select", "prova", "characters/protagonista/candidates", "3"])
+    result = runner.invoke(cli.app, dataset)
+    assert result.exit_code == 0, result.output
+    assert "[40/40]" in result.output and "almeno 15" in result.output
+    # Dopo un cambio di canonico la pagina mostra ancora le vecchie scelte: il messaggio lo chiarisce.
+    assert "precedenti non contano" in result.output
+    canonical = load_sheet(character, "protagonista").data.canonical_image
+    assert canonical == "build/characters/protagonista/selected/canonical.png"
+
+    numbers = [str(i) for i in range(1, 16)]
+    runner.invoke(cli.app, ["select", "prova", "characters/protagonista/dataset", *numbers[:14]])
+    result = runner.invoke(cli.app, dataset)
+    assert result.exit_code == 1 and "almeno 15" in result.output
+    runner.invoke(cli.app, ["select", "prova", "characters/protagonista/dataset", *numbers])
+    result = runner.invoke(cli.app, dataset)
+    assert result.exit_code == 0 and "15 immagini" in result.output
+    assert len(list((character / "build/characters/protagonista/selected").glob("*.png"))) == 16
+
+
+@pytest.mark.parametrize("command", ["candidates", "dataset"])
+@pytest.mark.parametrize("args", [["prova", "assente"], ["assente", "protagonista"]])
+def test_character_error(character, command, args):
+    """Progetto o scheda inesistenti: errore senza traceback."""
+    result = runner.invoke(cli.app, ["character", command, *args])
     assert result.exit_code == 1 and "ERRORE" in result.output

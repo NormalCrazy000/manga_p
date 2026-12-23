@@ -128,6 +128,47 @@ e dai modelli: ripetendo lo stesso comando l'immagine esistente viene riusata. U
 ai template in `src/manga/workflows/` non cambia la chiave: per rifare un'immagine già
 generata, cancella i suoi due file.
 
+## Personaggi e oggetti
+
+Dalla scheda di un personaggio o di un oggetto si arriva alle immagini con cui addestrare la sua LoRA.
+In Claude Code la skill `/nuovo-personaggio` guida tutti i passi; a mano, con ComfyUI avviata:
+
+```bash
+uv run manga character candidates mio-manga aiko                   # 12 ritratti dalla scheda
+uv run manga review mio-manga --target characters/aiko/candidates  # scegli il canonico
+uv run manga character dataset mio-manga aiko                      # fissa il canonico e genera il dataset
+uv run manga review mio-manga --target characters/aiko/dataset     # scegli le immagini coerenti
+uv run manga character dataset mio-manga aiko                      # di nuovo: copia le scelte in selected/
+```
+
+L'id può essere di una scheda in `characters/` o in `props/` (per un oggetto i target iniziano con `props/`).
+
+| | Candidati | Dataset | Da scegliere |
+|---|---|---|---|
+| Personaggio | 12 | 40: 7 viste, 6 espressioni e 7 pose, due volte ciascuna | almeno 15 |
+| Oggetto | 12 | 20: 10 angolazioni, due volte ciascuna | almeno 10 |
+
+Le immagini sono a colori su sfondo bianco: il bianco e nero si applica solo nelle vignette. I candidati
+indossano il primo outfit della scheda; nel dataset gli outfit si alternano. L'aspetto viene dal canonico
+(IP-Adapter), le pose dei personaggi dagli scheletri (ControlNet OpenPose).
+
+`manga character dataset` copia il canonico in `build/characters/<id>/selected/canonical.png` e lo scrive
+nella scheda (`canonical_image`). Un comando interrotto riparte da dove era arrivato: le immagini già fatte
+non si rigenerano. Se scegli un altro canonico o cambi la scheda, ripeti il comando: il dataset
+si rigenera e le scelte fatte sulle immagini precedenti non contano più. Se cambi i tratti o il primo outfit,
+rilancia prima `candidates` e scegli di nuovo il canonico: quello vecchio mostra ancora l'aspetto precedente.
+Le immagini superate restano nelle pagine di scelta: per toglierle cancella la cartella `candidates/` o
+`dataset/` prima di ripetere il suo comando.
+
+### Pose
+
+`assets/poses/` contiene gli scheletri OpenPose, 832×1216: `<nome>.json` con i 18 punti del corpo e
+`<nome>.png`, l'immagine data al ControlNet. Dopo aver aggiunto o modificato un JSON, ridisegna i PNG:
+
+```bash
+uv run scripts/render_poses.py
+```
+
 ## Scelta delle varianti
 
 ```bash
