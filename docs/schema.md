@@ -56,7 +56,7 @@ variants: 4
 | `marks` | `[]` | segni particolari |
 | `negative` | `[]` | tag da evitare sempre |
 | `lora` | vuoto | `{name, version, trigger, weight}`; la scrive `manga lora approve` (punto 6). `version` ≥ 1, `weight` default `1.0` |
-| `canonical_image` | vuoto | ritratto canonico scelto (punto 5) |
+| `canonical_image` | vuoto | ritratto canonico scelto, relativo alla cartella del progetto; lo scrive `manga character dataset` |
 
 ```yaml
 id: aiko
@@ -145,7 +145,7 @@ Personaggio nella vignetta:
 | `id` | obbligatorio | id del personaggio |
 | `outfit` | — | **obbligatorio se la scheda ha outfit**, vietato se non ne ha |
 | `expression` | nessuna | es. `smile`, `surprised` |
-| `pose` | nessuna | nome di una posa della libreria (`assets/poses/`, punto 5) o testo libero |
+| `pose` | nessuna | nome di una posa della libreria (`assets/poses/`, es. `camminata`) o testo libero |
 | `position` | `center` | `left`, `center`, `right` nella vignetta |
 
 Battuta:

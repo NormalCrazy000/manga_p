@@ -1,6 +1,7 @@
 # Modelli della pipeline: scaricati con `manga models download` in models_dir/<folder>/<file>
 # e verificati con lo sha256. Gli URL puntano a un commit fisso, così il file non cambia.
-# Il primo checkpoint è quello usato da `manga doctor --smoke` e da `manga gen`.
+# Il primo checkpoint è quello usato da `manga doctor --smoke` e da `manga gen`; anche di
+# controlnet, ipadapter e clip_vision si usa il primo.
 
 models:
   # Checkpoint famiglia Illustrious XL: NoobAI-XL 1.1 (eps-prediction, VAE SDXL incluso).

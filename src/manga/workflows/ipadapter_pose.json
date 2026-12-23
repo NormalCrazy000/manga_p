@@ -1,0 +1,123 @@
+{
+  "checkpoint": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "{{checkpoint}}"
+    }
+  },
+  "positive": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["checkpoint", 1],
+      "text": "{{prompt}}"
+    }
+  },
+  "negative": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["checkpoint", 1],
+      "text": "{{negative}}"
+    }
+  },
+  "ipadapter_model": {
+    "class_type": "IPAdapterModelLoader",
+    "inputs": {
+      "ipadapter_file": "{{ipadapter_file}}"
+    }
+  },
+  "clip_vision": {
+    "class_type": "CLIPVisionLoader",
+    "inputs": {
+      "clip_name": "{{clip_vision_file}}"
+    }
+  },
+  "reference": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "{{ipadapter_image}}"
+    }
+  },
+  "ipadapter": {
+    "class_type": "IPAdapterAdvanced",
+    "inputs": {
+      "model": ["checkpoint", 0],
+      "ipadapter": ["ipadapter_model", 0],
+      "image": ["reference", 0],
+      "clip_vision": ["clip_vision", 0],
+      "weight": "{{ipadapter_weight}}",
+      "weight_type": "linear",
+      "combine_embeds": "concat",
+      "start_at": 0.0,
+      "end_at": 1.0,
+      "embeds_scaling": "V only"
+    }
+  },
+  "controlnet_model": {
+    "class_type": "ControlNetLoader",
+    "inputs": {
+      "control_net_name": "{{controlnet_file}}"
+    }
+  },
+  "controlnet_type": {
+    "class_type": "SetUnionControlNetType",
+    "inputs": {
+      "control_net": ["controlnet_model", 0],
+      "type": "openpose"
+    }
+  },
+  "pose": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "{{controlnet_image}}"
+    }
+  },
+  "controlnet": {
+    "class_type": "ControlNetApplyAdvanced",
+    "inputs": {
+      "positive": ["positive", 0],
+      "negative": ["negative", 0],
+      "control_net": ["controlnet_type", 0],
+      "image": ["pose", 0],
+      "vae": ["checkpoint", 2],
+      "strength": "{{controlnet_strength}}",
+      "start_percent": 0.0,
+      "end_percent": 1.0
+    }
+  },
+  "latent": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": "{{width}}",
+      "height": "{{height}}",
+      "batch_size": 1
+    }
+  },
+  "sampler": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["ipadapter", 0],
+      "positive": ["controlnet", 0],
+      "negative": ["controlnet", 1],
+      "latent_image": ["latent", 0],
+      "seed": "{{seed}}",
+      "steps": "{{steps}}",
+      "cfg": "{{cfg}}",
+      "sampler_name": "{{sampler}}",
+      "scheduler": "{{scheduler}}",
+      "denoise": 1.0
+    }
+  },
+  "decode": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["sampler", 0],
+      "vae": ["checkpoint", 2]
+    }
+  },
+  "image": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": ["decode", 0]
+    }
+  }
+}

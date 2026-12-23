@@ -36,6 +36,8 @@ def comfy():
             if request.url.path == "/prompt":
                 queued.set()
                 return prompt or httpx.Response(200, json={"prompt_id": "p1"})
+            if request.url.path == "/upload/image":
+                return httpx.Response(200, json={"name": "posa.png"})
             if request.url.path == "/history/p1":
                 return httpx.Response(200, json={"p1": history})
             return httpx.Response(200, content=b"PNG " + request.url.params["filename"].encode())
@@ -61,6 +63,17 @@ def test_run_returns_images(comfy):
     body = json.loads(next(r for r in requests if not isinstance(r, str) and r.url.path == "/prompt").content)
     assert body["prompt"] == {"1": {}}
     assert f"/ws?clientId={body['client_id']}" in requests
+
+
+def test_run_uploads_images(comfy):
+    """Le immagini guida si caricano prima di accodare il workflow, sostituendo quelle con lo stesso nome."""
+    client, requests = comfy()
+    client.run({}, {"posa.png": b"dati"})
+    posts = [r for r in requests if not isinstance(r, str) and r.method == "POST"]
+    assert [r.url.path for r in posts] == ["/upload/image", "/prompt"]
+    body = posts[0].content
+    assert b'name="image"; filename="posa.png"' in body and b"dati" in body
+    assert b'name="overwrite"\r\n\r\ntrue' in body
 
 
 def test_run_ignores_other_messages(comfy):

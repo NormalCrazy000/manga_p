@@ -21,7 +21,7 @@ class PanelCharacter(SchemaModel):
     # Obbligatorio se la scheda ha outfit: lo verifica il caricamento del progetto.
     outfit: str | None = None
     expression: str | None = None
-    # Nome di una posa della libreria (assets/poses/, punto 5) oppure testo libero.
+    # Nome di una posa della libreria (assets/poses/) oppure testo libero.
     pose: str | None = None
     position: Literal["left", "center", "right"] = "center"
 

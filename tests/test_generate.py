@@ -10,6 +10,7 @@ from manga.config import ModelEntry
 from manga.generate import (
     ControlNet,
     GenRequest,
+    IPAdapter,
     Lora,
     build_workflow,
     cache_key,
@@ -32,10 +33,12 @@ class FakeClient:
 
     def __init__(self):
         self.workflows = []
+        self.uploads = []
 
-    def run(self, workflow):
-        """Registra il workflow e restituisce una sola immagine."""
+    def run(self, workflow, uploads):
+        """Registra il workflow e le immagini da caricare; restituisce una sola immagine."""
         self.workflows.append(workflow)
+        self.uploads.append(uploads)
         return [b"png"]
 
 
@@ -171,6 +174,80 @@ def test_workflow_chains_loras():
     assert first["clip"] == [first["model"][0], 1]
     for prompt in nodes(wf, "CLIPTextEncode"):
         assert prompt["clip"] == [sampler["model"][0], 1]
+
+
+@pytest.fixture
+def guides(tmp_path):
+    """Immagine di riferimento e scheletro su disco, come controlli della richiesta."""
+    (tmp_path / "canonico.png").write_bytes(b"canonico")
+    (tmp_path / "posa.png").write_bytes(b"posa")
+    return {
+        "ipadapter": IPAdapter(image=tmp_path / "canonico.png", weight=0.6),
+        "controlnet": ControlNet(type="openpose", image=tmp_path / "posa.png", strength=0.8),
+    }
+
+
+GUIDE_MODELS = MODELS + [
+    ModelEntry(name=f"{folder}-1", url="http://x", sha256=c * 64, folder=folder, file=f"{folder}.st")
+    for folder, c in (("ipadapter", "b"), ("clip_vision", "c"), ("controlnet", "d"))
+]
+
+
+def test_generate_ipadapter_pose(cfg, tmp_path, guides):
+    """Canonico e scheletro si caricano su ComfyUI e guidano rispettivamente modello e prompt."""
+    client = FakeClient()
+    result = generate(req(**guides), cfg, GUIDE_MODELS, tmp_path / "out", client)
+    wf, uploads = client.workflows[0], client.uploads[0]
+    sampler = nodes(wf, "KSampler")[0]
+    adapter = wf[sampler["model"][0]]["inputs"]
+    assert adapter["weight"] == 0.6 and uploads[wf[adapter["image"][0]]["inputs"]["image"]] == b"canonico"
+    assert wf[adapter["ipadapter"][0]]["inputs"] == {"ipadapter_file": "ipadapter.st"}
+    assert wf[adapter["clip_vision"][0]]["inputs"] == {"clip_name": "clip_vision.st"}
+    control = wf[sampler["positive"][0]]["inputs"]
+    assert sampler["negative"] == [sampler["positive"][0], 1]
+    assert control["strength"] == 0.8 and uploads[wf[control["image"][0]]["inputs"]["image"]] == b"posa"
+    union = wf[control["control_net"][0]]["inputs"]
+    assert union["type"] == "openpose"
+    assert wf[union["control_net"][0]]["inputs"] == {"control_net_name": "controlnet.st"}
+    meta = json.loads(result.path.with_suffix(".json").read_text())
+    assert meta["workflow"]["name"] == "ipadapter_pose"
+    assert {"ipadapter/ipadapter-1", "clip_vision/clip_vision-1", "controlnet/controlnet-1"} < set(meta["models"])
+
+
+def test_generate_ipadapter_only(cfg, tmp_path, guides):
+    """Senza scheletro (oggetti) il ControlNet non serve, nemmeno in models.yaml."""
+    client = FakeClient()
+    generate(req(ipadapter=guides["ipadapter"]), cfg, GUIDE_MODELS[:3], tmp_path / "out", client)
+    assert [list(u.values()) for u in client.uploads] == [[b"canonico"]]
+    assert nodes(client.workflows[0], "IPAdapterAdvanced")
+    assert not nodes(client.workflows[0], "ControlNetApplyAdvanced")
+
+
+@pytest.mark.parametrize("name", ["canonico.png", "posa.png"])
+def test_generate_guide_content_changes_key(cfg, tmp_path, guides, name):
+    """Un canonico o uno scheletro nuovi con lo stesso percorso non riusano la vecchia immagine."""
+    client = FakeClient()
+    generate(req(**guides), cfg, GUIDE_MODELS, tmp_path / "out", client)
+    assert generate(req(**guides), cfg, GUIDE_MODELS, tmp_path / "out", client).cached
+    (tmp_path / name).write_bytes(b"nuovo")
+    assert not generate(req(**guides), cfg, GUIDE_MODELS, tmp_path / "out", client).cached
+
+
+def test_generate_guide_errors(cfg, tmp_path, guides):
+    """Modello o immagine guida mancanti, e combinazioni senza workflow: errore prima di ComfyUI."""
+    client = FakeClient()
+    out = tmp_path / "out"
+    with pytest.raises(ValueError, match="ipadapter.*models.yaml"):
+        generate(req(**guides), cfg, MODELS, out, client)
+    with pytest.raises(ValueError, match="loras"):
+        generate(req(**guides, loras=[Lora(name="a")]), cfg, GUIDE_MODELS, out, client)
+    depth = guides["controlnet"].model_copy(update={"type": "depth"})
+    with pytest.raises(ValueError, match="controlnet"):
+        generate(req(**guides | {"controlnet": depth}), cfg, GUIDE_MODELS, out, client)
+    (tmp_path / "posa.png").unlink()
+    with pytest.raises(ValueError, match="posa.png mancante"):
+        generate(req(**guides), cfg, GUIDE_MODELS, out, client)
+    assert not client.workflows
 
 
 # --- generate ----------------------------------------------------------------------

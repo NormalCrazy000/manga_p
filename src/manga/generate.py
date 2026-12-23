@@ -77,7 +77,8 @@ class GenRequest(_RequestModel):
     # Il modello lavora su blocchi di 8 pixel.
     width: int = Field(1024, ge=16, multiple_of=8)
     height: int = Field(1024, ge=16, multiple_of=8)
-    # Fanno già parte della richiesta, ma i workflow che li usano arrivano ai punti 5 e 7.
+    # ipadapter vale da solo o con un controlnet openpose; le altre combinazioni e regions
+    # fanno già parte della richiesta, ma i loro workflow arrivano al punto 7.
     controlnet: ControlNet | None = None
     ipadapter: IPAdapter | None = None
     regions: list[Region] | None = None
@@ -110,7 +111,7 @@ def normalize(request: GenRequest) -> GenRequest:
 
 
 def cache_key(request: GenRequest, model_hashes: dict[str, str]) -> str:
-    """sha256 della richiesta normalizzata e degli hash dei modelli (cartella/nome → sha256)."""
+    """sha256 della richiesta normalizzata e degli hash di modelli e immagini guida (cartella/nome → sha256)."""
     # exclude_none: un nuovo campo facoltativo non cambierà le chiavi delle immagini già scelte.
     data = {"request": request.model_dump(mode="json", exclude_none=True), "models": model_hashes}
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
@@ -139,14 +140,22 @@ def _template(name: str) -> Path:
     return WORKFLOWS / f"{name}.json"
 
 
-def build_workflow(request: GenRequest, checkpoint_file: str) -> tuple[str, dict]:
-    """Sceglie il template adatto alla richiesta e lo riempie; restituisce (nome, workflow)."""
-    name = "txt2img_lora" if request.loras else "txt2img"
+def build_workflow(
+    request: GenRequest, checkpoint_file: str, guides: dict[str, object] | None = None
+) -> tuple[str, dict]:
+    """Sceglie il template adatto alla richiesta e lo riempie; restituisce (nome, workflow).
+
+    guides: valori dei segnaposto di IP-Adapter e ControlNet (file dei modelli, immagini, pesi).
+    """
+    if request.ipadapter:
+        name = "ipadapter_pose" if request.controlnet else "ipadapter"
+    else:
+        name = "txt2img_lora" if request.loras else "txt2img"
     template = json.loads(_template(name).read_text())
     lora_node = template.pop("lora", None)
     # I segnaposto del template hanno i nomi dei campi della richiesta.
     values = request.model_dump()
-    workflow = _fill(template, values | {"checkpoint": checkpoint_file})
+    workflow = _fill(template, values | {"checkpoint": checkpoint_file} | (guides or {}))
     # Il template ha un solo nodo LoRA, da cui leggono prompt e campionatore: è l'ultima della
     # catena; le altre sono sue copie, ciascuna collegata alla precedente.
     source = "checkpoint"
@@ -158,11 +167,60 @@ def build_workflow(request: GenRequest, checkpoint_file: str) -> tuple[str, dict
     return name, workflow
 
 
+def _unsupported(request: GenRequest) -> list[str]:
+    """Campi della richiesta per cui non c'è ancora un workflow."""
+    fields = []
+    if request.controlnet and (request.controlnet.type != "openpose" or not request.ipadapter):
+        fields.append("controlnet")
+    if request.loras and request.ipadapter:
+        fields.append("loras con ipadapter")
+    if request.regions:
+        fields.append("regions")
+    return fields
+
+
+def _guides(
+    request: GenRequest, models: list[ModelEntry]
+) -> tuple[dict[str, object], dict[str, bytes], dict[str, str]]:
+    """Ciò che serve a IP-Adapter e ControlNet: (segnaposto del template, immagini da caricare, hash per la chiave)."""
+    values: dict[str, object] = {}
+    uploads: dict[str, bytes] = {}
+    hashes: dict[str, str] = {}
+    folders: list[str] = []
+    images: dict[str, Path] = {}
+    if request.ipadapter:
+        folders += ["ipadapter", "clip_vision"]
+        images["ipadapter"] = request.ipadapter.image
+        values["ipadapter_weight"] = request.ipadapter.weight
+    if request.controlnet:
+        folders.append("controlnet")
+        images["controlnet"] = request.controlnet.image
+        values["controlnet_strength"] = request.controlnet.strength
+    for folder in folders:
+        # Di ogni tipo si usa il primo modello di models.yaml, come per il checkpoint di `manga gen`.
+        entry = next((m for m in models if m.folder == folder), None)
+        if entry is None:
+            raise ValueError(f"nessun modello {folder} in models.yaml")
+        values[f"{folder}_file"] = entry.file
+        hashes[f"{folder}/{entry.name}"] = entry.sha256
+    for field, path in images.items():
+        if not path.is_file():
+            raise ValueError(f"immagine {path} mancante")
+        data = path.read_bytes()
+        # Nella chiave entra il contenuto: un altro canonico ha lo stesso percorso.
+        digest = hashlib.sha256(data).hexdigest()
+        hashes[f"images/{field}"] = digest
+        # Il nome dipende dal contenuto, così non tocca le immagini dell'utente in input/ di ComfyUI.
+        values[f"{field}_image"] = f"manga_{digest}.png"
+        uploads[f"manga_{digest}.png"] = data
+    return values, uploads, hashes
+
+
 def generate(
     request: GenRequest, cfg: Config, models: list[ModelEntry], out_dir: Path, client: ComfyClient
 ) -> Generated:
     """Genera l'immagine in out_dir/<chiave>.png con i metadati accanto; se c'è già, non la rigenera."""
-    unsupported = [f for f in ("controlnet", "ipadapter", "regions") if getattr(request, f)]
+    unsupported = _unsupported(request)
     if unsupported:
         raise ValueError(f"controlli non ancora supportati: {', '.join(unsupported)}")
     request = normalize(request)
@@ -178,15 +236,17 @@ def generate(
         if not path.is_file():
             raise ValueError(f"LoRA {path} mancante")
         hashes[f"loras/{lora.name}"] = sha256_file(path)
+    guides, uploads, guide_hashes = _guides(request, models)
+    hashes |= guide_hashes
 
     key = cache_key(request, hashes)
     image, metadata = out_dir / f"{key}.png", out_dir / f"{key}.json"
     if image.exists() and metadata.exists():
         return Generated(image, cached=True)
 
-    name, workflow = build_workflow(request, checkpoint.file)
+    name, workflow = build_workflow(request, checkpoint.file, guides)
     start = time.monotonic()
-    data = client.run(workflow)[0]
+    data = client.run(workflow, uploads)[0]
     seconds = time.monotonic() - start
     out_dir.mkdir(parents=True, exist_ok=True)
     image.write_bytes(data)
@@ -196,6 +256,7 @@ def generate(
             {
                 "key": key,
                 "request": request.model_dump(mode="json"),
+                # Oltre ai modelli, le immagini guida (images/…).
                 "models": hashes,
                 # L'hash del template dice con quale versione del workflow è stata fatta.
                 "workflow": {"name": name, "sha256": sha256_file(_template(name))},
