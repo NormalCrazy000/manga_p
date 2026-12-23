@@ -19,12 +19,14 @@ from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
 from manga.generate import MAX_SEED, GenRequest, Lora, generate
 from manga.models import download_models, write_extra_model_paths
+from manga.panels.render import panel_requests, panels_to_render
+from manga.poses import extract_pose
 from manga.project import ProjectError, load_project, load_yaml, new_project
 from manga.review.server import ReviewServer
 from manga.review.variants import find_element, list_elements
 from manga.schema import ID_PATTERN
 from manga.schema.project import Project
-from manga.selections import choose
+from manga.selections import Entry, choose, load_selections
 from manga.training.caption import load_tagger, write_captions
 from manga.training.evaluate import approve, evaluation_requests
 from manga.training.train import check_vram, latest_version, train
@@ -36,6 +38,8 @@ character_app = typer.Typer(no_args_is_help=True, help="Creazione di personaggi 
 app.add_typer(character_app, name="character")
 lora_app = typer.Typer(no_args_is_help=True, help="Addestramento delle LoRA di personaggi e oggetti.")
 app.add_typer(lora_app, name="lora")
+pose_app = typer.Typer(no_args_is_help=True, help="Libreria di pose (assets/poses/).")
+app.add_typer(pose_app, name="pose")
 
 # config.yaml, models.yaml, projects/ e assets/ stanno alla radice del repo: i comandi si lanciano da lì.
 CONFIG = Path("config.yaml")
@@ -364,3 +368,49 @@ def lora_approve(
         typer.echo(f"ERRORE  {e}", err=True)
         raise typer.Exit(1)
     typer.echo(f"approvata     {id_} v{versione}")
+
+
+@app.command()
+def render(
+    nome: str = _PROGETTO,
+    pagina: str = typer.Argument(help="Nome della pagina in pages/, es. p001."),
+    panel: int | None = typer.Option(None, "--panel", help="Solo la vignetta di questa cella, anche se già scelta."),
+    variants: int | None = typer.Option(None, "--variants", min=1, help="Varianti per vignetta; default di project.yaml."),
+) -> None:
+    """Genera le varianti delle vignette di una pagina, saltando quelle già scelte."""
+    root = _project_dir(nome)
+    try:
+        project = load_project(root, LAYOUTS)
+        page = project.pages.get(pagina)
+        if page is None:
+            raise ValueError(f"pagina {pagina} inesistente in {root / 'pages'}")
+        selections = load_selections(root)
+        panels = panels_to_render(root, pagina, page, selections, panel)
+        for p in panels:
+            element = f"panels/{pagina}/{p.cell}"
+            chosen = selections.get(element, Entry()).chosen
+            requests = panel_requests(project, pagina, p, variants or project.project.variants, POSES, chosen)
+            _generate_all(requests, root / "build" / element)
+    except (ValueError, ProjectError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    if panels:
+        typer.echo(f"ora scegli    manga review {nome} --target panels/{pagina}")
+    else:
+        typer.echo(f"già scelte    tutte le vignette di {pagina}: --panel ne rigenera una")
+
+
+@pose_app.command("extract")
+def pose_extract(
+    immagine: Path = typer.Argument(help="Vignetta o foto con una sola persona."),
+    nome: str = typer.Argument(help="Nome della nuova posa, da usare nelle pagine con pose: <nome>."),
+    force: bool = typer.Option(False, "--force", help="Sostituisce una posa esistente."),
+) -> None:
+    """Ricava lo scheletro da un'immagine e lo aggiunge alla libreria di pose."""
+    cfg, _ = _load()
+    try:
+        path = extract_pose(immagine, nome, POSES, ComfyClient(cfg.comfyui.url), force)
+    except (ValueError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"salvata       {path} e {path.with_suffix('.png').name}")

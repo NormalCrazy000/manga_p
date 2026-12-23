@@ -76,6 +76,15 @@ def test_run_uploads_images(comfy):
     assert b'name="overwrite"\r\n\r\ntrue' in body
 
 
+def test_run_pose(comfy):
+    """La posa si legge dal JSON che DWPreprocessor lascia nella cronologia."""
+    pose = {"people": [], "canvas_width": 640, "canvas_height": 480}
+    outputs = {"pose": {"openpose_json": [json.dumps([pose])]}, "image": {"images": [{"filename": "a.png"}]}}
+    client, requests = comfy(history=SUCCESS | {"outputs": outputs})
+    assert client.run_pose({"1": {}}, {"foto.png": b"dati"}) == pose
+    assert any(not isinstance(r, str) and r.url.path == "/upload/image" for r in requests)
+
+
 def test_run_ignores_other_messages(comfy):
     """Anteprime binarie, avanzamento e fine di altri lavori non terminano l'attesa."""
     other = json.dumps({"type": "executing", "data": {"node": None, "prompt_id": "altro"}})

@@ -376,3 +376,59 @@ def test_lora_unknown_sheet(character, args):
     """Scheda inesistente: errore senza traceback, in ogni comando."""
     result = runner.invoke(cli.app, ["lora", args[0], "prova", "assente", *args[1:]])
     assert result.exit_code == 1 and "ERRORE" in result.output
+
+
+# --- vignette e pose ---------------------------------------------------------------
+
+
+@pytest.fixture
+def storyboard(character, repo_dir):
+    """Il progetto di esempio, con i layout e le pose del repo, e un motore finto."""
+    root = character.parent / "storia"
+    shutil.copytree(REPO / "projects/esempio", root, ignore=shutil.ignore_patterns("build", "selections.yaml"))
+    return root
+
+
+def test_render(storyboard):
+    """Una cartella per vignetta; quelle già scelte si saltano, tranne con --panel."""
+    result = runner.invoke(cli.app, ["render", "storia", "p001", "--variants", "2"])
+    assert result.exit_code == 0, result.output
+    folder = storyboard / "build/panels/p001"
+    assert {p.name: len(list(p.glob("*.png"))) for p in folder.iterdir()} == {"1": 2, "2": 2, "3": 2}
+    assert "manga review storia --target panels/p001" in result.output
+
+    for cell in (1, 2, 3):
+        runner.invoke(cli.app, ["select", "storia", f"panels/p001/{cell}", "1"])
+    result = runner.invoke(cli.app, ["render", "storia", "p001"])
+    assert result.exit_code == 0 and "già scelte" in result.output
+    assert len(list(folder.rglob("*.png"))) == 6
+
+    # Senza --variants valgono le 4 di project.yaml.
+    result = runner.invoke(cli.app, ["render", "storia", "p001", "--panel", "2"])
+    assert result.exit_code == 0, result.output
+    assert [len(list((folder / c).glob("*.png"))) for c in "123"] == [2, 4, 2]
+
+
+def test_render_errors(storyboard):
+    """Pagina o vignetta inesistente: errore che la nomina."""
+    for args, message in ((["p009"], "p009"), (["p001", "--panel", "9"], "vignetta 9")):
+        result = runner.invoke(cli.app, ["render", "storia", *args])
+        assert result.exit_code == 1 and "ERRORE" in result.output and message in result.output
+
+
+def test_pose_extract(project, monkeypatch):
+    """La posa estratta va nella libreria; gli errori si stampano senza traceback."""
+    calls = []
+
+    def fake(image, name, poses_dir, client, force):
+        calls.append((image, name, poses_dir, force))
+        if not force:
+            raise ValueError(f"posa {name} già presente")
+        return poses_dir / f"{name}.json"
+
+    monkeypatch.setattr(cli, "extract_pose", fake)
+    result = runner.invoke(cli.app, ["pose", "extract", "foto.png", "salto"])
+    assert result.exit_code == 1 and "ERRORE  posa salto già presente" in result.output
+    result = runner.invoke(cli.app, ["pose", "extract", "foto.png", "salto", "--force"])
+    assert result.exit_code == 0 and "assets/poses/salto.json" in result.output
+    assert calls[-1] == (Path("foto.png"), "salto", Path("assets/poses"), True)

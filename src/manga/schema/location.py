@@ -11,5 +11,5 @@ class Location(SchemaModel):
     id: Id
     name: str
     tags: list[str] = Field(min_length=1)
-    # Percorsi relativi alla cartella del progetto, usati con IP-Adapter (punto 7).
+    # Percorsi relativi alla cartella del progetto, usati con IP-Adapter: le vignette usano il primo.
     references: list[str] = []
