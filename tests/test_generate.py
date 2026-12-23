@@ -12,6 +12,7 @@ from manga.generate import (
     GenRequest,
     IPAdapter,
     Lora,
+    Region,
     build_workflow,
     cache_key,
     derive_seed,
@@ -110,6 +111,8 @@ def test_cache_key_ignores_equivalent_spelling():
         {"checkpoint": "altro"},
         {"style": None},
         {"loras": [Lora(name="a")]},
+        {"face_detail": True},
+        {"regions": [Region(x=0, width=512, prompt="1girl")]},
     ],
 )
 def test_cache_key_depends_on_every_field(change):
@@ -189,7 +192,7 @@ def guides(tmp_path):
 
 GUIDE_MODELS = MODELS + [
     ModelEntry(name=f"{folder}-1", url="http://x", sha256=c * 64, folder=folder, file=f"{folder}.st")
-    for folder, c in (("ipadapter", "b"), ("clip_vision", "c"), ("controlnet", "d"))
+    for folder, c in (("ipadapter", "b"), ("clip_vision", "c"), ("controlnet", "d"), ("detect", "e"))
 ]
 
 
@@ -249,14 +252,109 @@ def test_generate_guide_content_changes_key(cfg, tmp_path, guides, name):
     assert not generate(req(**guides), cfg, GUIDE_MODELS, tmp_path / "out", client).cached
 
 
+def assert_linked(wf: dict) -> None:
+    """Ogni collegamento porta a un nodo presente e ogni nodo serve all'immagine finale."""
+    reached, queue = set(), ["image"]
+    while queue:
+        name = queue.pop()
+        if name not in reached:
+            reached.add(name)
+            queue += [v[0] for v in wf[name]["inputs"].values() if isinstance(v, list)]
+    assert reached == set(wf)
+
+
+def test_generate_panel_single(cfg, lora_files, tmp_path, guides):
+    """Vignetta con tutto: LoRA → riferimento del luogo → campionatore, scheletro sui prompt, volti rifiniti."""
+    client = FakeClient()
+    request = req(**guides, loras=[Lora(name="aiko_v1")], face_detail=True)
+    result = generate(request, cfg, GUIDE_MODELS, tmp_path / "out", client)
+    wf = client.workflows[0]
+    assert_linked(wf)
+    sampler = nodes(wf, "KSampler")[0]
+    adapter = wf[sampler["model"][0]]["inputs"]
+    assert adapter["weight"] == 0.6 and wf[adapter["model"][0]]["class_type"] == "LoraLoader"
+    assert wf[sampler["positive"][0]]["class_type"] == "ControlNetApplyAdvanced"
+    faces = nodes(wf, "FaceDetailer")[0]
+    assert wf["image"]["inputs"]["images"] == ["face_detail", 0]
+    assert [faces[k] for k in ("positive", "seed")] == [sampler[k] for k in ("positive", "seed")]
+    # Il riferimento del luogo non deve arrivare ai volti.
+    assert faces["model"] == adapter["model"]
+    assert wf[faces["bbox_detector"][0]]["inputs"] == {"model_name": "bbox/detect.st"}
+    meta = json.loads(result.path.with_suffix(".json").read_text())
+    assert meta["workflow"]["name"] == "panel_single" and "detect/detect-1" in meta["models"]
+
+
+@pytest.mark.parametrize(
+    "fields, absent",
+    [
+        ({"controlnet"}, {"IPAdapterAdvanced", "FaceDetailer", "LoraLoader"}),
+        ({"face_detail"}, {"IPAdapterAdvanced", "ControlNetApplyAdvanced", "LoraLoader"}),
+        ({"ipadapter", "loras"}, {"ControlNetApplyAdvanced", "FaceDetailer"}),
+    ],
+)
+def test_generate_panel_single_partial(cfg, lora_files, tmp_path, guides, fields, absent):
+    """Le parti che la vignetta non usa spariscono dal workflow, senza lasciare collegamenti rotti."""
+    client = FakeClient()
+    everything = guides | {"face_detail": True, "loras": [Lora(name="aiko_v1")]}
+    generate(req(**{k: everything[k] for k in fields}), cfg, GUIDE_MODELS, tmp_path / "out", client)
+    assert_linked(client.workflows[0])
+    assert not absent & {n["class_type"] for n in client.workflows[0].values()}
+
+
+def test_generate_panel_multi(cfg, lora_files, tmp_path):
+    """Ogni regione ha maschera, prompt e LoRA suoi; quella dell'oggetto vale per tutta l'immagine."""
+    client = FakeClient()
+    regions = [
+        Region(x=0, width=400, prompt="aiko, 1girl", negative="glasses", lora=Lora(name="aiko_v1", weight=0.8)),
+        Region(x=400, width=624, prompt="1boy"),
+    ]
+    request = req(prompt="1girl, 1boy", regions=regions, loras=[Lora(name="ren_v1")])
+    result = generate(request, cfg, GUIDE_MODELS, tmp_path / "out", client)
+    wf = client.workflows[0]
+    assert_linked(wf)
+    # Dall'ultima regione si risale alla prima e al prompt comune.
+    second = wf[nodes(wf, "KSampler")[0]["positive"][0]]["inputs"]
+    first = wf[second["positive"][0]]["inputs"]
+    assert second["negative"] == [second["positive"][0], 1]
+    common = wf[first["positive"][0]]
+    assert common["class_type"] == "ConditioningSetAreaStrength" and common["inputs"]["strength"] < 1
+
+    def text(link):
+        """Testo del prompt a cui porta il collegamento."""
+        return wf[link[0]]["inputs"]["text"]
+
+    # Anche i prompt delle regioni sono in bianco e nero.
+    assert text(first["positive_NEW"]) == "monochrome, greyscale, manga, screentone, lineart, aiko, 1girl"
+    assert text(first["negative_NEW"]) == "color, glasses"
+    assert text(second["positive_NEW"]).endswith("1boy")
+    hooked = wf[wf[first["positive_NEW"][0]]["inputs"]["clip"][0]]["inputs"]
+    assert wf[hooked["hooks"][0]]["inputs"] == {
+        "lora_name": "aiko_v1.safetensors", "strength_model": 0.8, "strength_clip": 0.8,
+    }  # fmt: skip
+    # Senza LoRA la seconda regione usa il testo comune a tutta l'immagine.
+    assert wf[wf[second["positive_NEW"][0]]["inputs"]["clip"][0]]["class_type"] == "LoraLoader"
+    masks = [wf[r["mask"][0]]["inputs"] for r in (first, second)]
+    assert [(m["x"], wf[m["source"][0]]["inputs"]["width"]) for m in masks] == [(0, 400), (400, 624)]
+    meta = json.loads(result.path.with_suffix(".json").read_text())
+    assert meta["workflow"]["name"] == "panel_multi"
+    assert {"loras/aiko_v1", "loras/ren_v1"} < set(meta["models"])
+
+
+def test_generate_panel_multi_bare(cfg, tmp_path):
+    """Regioni senza alcuna LoRA né guida: bastano checkpoint e prompt."""
+    client = FakeClient()
+    regions = [Region(x=0, width=512, prompt="1girl"), Region(x=512, width=512, prompt="1boy")]
+    generate(req(regions=regions), cfg, MODELS, tmp_path / "out", client)
+    assert_linked(client.workflows[0])
+    assert not nodes(client.workflows[0], "CreateHookLora") and not nodes(client.workflows[0], "LoraLoader")
+
+
 def test_generate_guide_errors(cfg, tmp_path, guides):
-    """Modello o immagine guida mancanti, e combinazioni senza workflow: errore prima di ComfyUI."""
+    """Modello o immagine guida mancanti, e controlli senza workflow: errore prima di ComfyUI."""
     client = FakeClient()
     out = tmp_path / "out"
     with pytest.raises(ValueError, match="ipadapter.*models.yaml"):
         generate(req(**guides), cfg, MODELS, out, client)
-    with pytest.raises(ValueError, match="loras"):
-        generate(req(**guides, loras=[Lora(name="a")]), cfg, GUIDE_MODELS, out, client)
     depth = guides["controlnet"].model_copy(update={"type": "depth"})
     with pytest.raises(ValueError, match="controlnet"):
         generate(req(**guides | {"controlnet": depth}), cfg, GUIDE_MODELS, out, client)
@@ -316,7 +414,8 @@ def test_generate_ignores_incomplete_image(cfg, tmp_path):
     [
         ({"checkpoint": "altro"}, "checkpoint altro"),
         ({"loras": [Lora(name="manca")]}, "manca.safetensors"),
-        ({"controlnet": ControlNet(type="openpose", image="posa.png")}, "controlnet"),
+        ({"controlnet": ControlNet(type="depth", image="posa.png")}, "controlnet"),
+        ({"regions": [Region(x=0, width=512, prompt="1girl", lora=Lora(name="manca"))]}, "manca.safetensors"),
     ],
 )
 def test_generate_rejects(cfg, tmp_path, change, message):

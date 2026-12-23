@@ -1,0 +1,27 @@
+{
+  "photo": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "pose": {
+    "class_type": "DWPreprocessor",
+    "inputs": {
+      "image": ["photo", 0],
+      "detect_hand": "disable",
+      "detect_body": "enable",
+      "detect_face": "disable",
+      "resolution": 512,
+      "bbox_detector": "yolox_l.onnx",
+      "pose_estimator": "dw-ll_ucoco_384_bs5.torchscript.pt",
+      "scale_stick_for_xinsr_cn": "disable"
+    }
+  },
+  "image": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": ["pose", 0]
+    }
+  }
+}

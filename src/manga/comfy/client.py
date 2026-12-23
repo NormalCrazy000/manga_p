@@ -1,8 +1,9 @@
-"""Client dell'API di ComfyUI: accoda un workflow, attende via websocket e scarica le immagini."""
+"""Client dell'API di ComfyUI: accoda un workflow, attende via websocket e scarica le immagini, o la posa trovata."""
 
 import json
 import time
 import uuid
+from collections.abc import Callable
 
 import httpx
 from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
@@ -29,8 +30,18 @@ class ComfyClient:
     def run(self, workflow: dict, uploads: dict[str, bytes] | None = None) -> list[bytes]:
         """Esegue il workflow e restituisce le immagini prodotte, come file PNG.
 
-        uploads: nome → PNG delle immagini che i nodi LoadImage del workflow leggono.
+        uploads: nome → file delle immagini che i nodi LoadImage del workflow leggono.
         """
+        return self._execute(workflow, uploads, self._images)
+
+    def run_pose(self, workflow: dict, uploads: dict[str, bytes]) -> dict:
+        """Esegue un workflow con DWPreprocessor su un'immagine; restituisce la posa in formato OpenPose."""
+        return self._execute(workflow, uploads, self._pose)
+
+    def _execute[T](
+        self, workflow: dict, uploads: dict[str, bytes] | None, read: Callable[[dict], T]
+    ) -> T:
+        """Esegue il workflow e ne legge il risultato con read, che riceve le uscite dei nodi."""
         client_id = uuid.uuid4().hex
         ws_url = f"{self.url.replace('http', 'ws', 1)}/ws?clientId={client_id}"
         try:
@@ -45,7 +56,7 @@ class ComfyClient:
             ) as ws:
                 prompt_id = self._queue(workflow, client_id)
                 self._wait(ws, prompt_id)
-            return self._images(prompt_id)
+            return read(self._outputs(prompt_id))
         except ConnectionClosed as e:
             raise ComfyError(
                 "connessione con ComfyUI chiusa durante la generazione: controlla il suo terminale"
@@ -104,8 +115,8 @@ class ComfyClient:
                 if event["data"].get("prompt_id") == prompt_id:
                     return
 
-    def _images(self, prompt_id: str) -> list[bytes]:
-        """Scarica le immagini del workflow concluso, o solleva l'errore che lo ha fermato."""
+    def _outputs(self, prompt_id: str) -> dict:
+        """Uscite dei nodi del workflow concluso; solleva l'errore che lo ha fermato."""
         r = self.http.get(f"{self.url}/history/{prompt_id}")
         r.raise_for_status()
         history = r.json()[prompt_id]
@@ -115,8 +126,12 @@ class ComfyClient:
                     message = data["exception_message"].strip()
                     raise ComfyError(f"errore di ComfyUI in {data['node_type']}: {message}")
             raise ComfyError("generazione interrotta da ComfyUI")
+        return history["outputs"]
+
+    def _images(self, outputs: dict) -> list[bytes]:
+        """Scarica le immagini prodotte."""
         images = []
-        for output in history["outputs"].values():
+        for output in outputs.values():
             for image in output.get("images", []):
                 r = self.http.get(f"{self.url}/view", params=image)
                 r.raise_for_status()
@@ -124,3 +139,8 @@ class ComfyClient:
         if not images:
             raise ComfyError("ComfyUI non ha prodotto immagini")
         return images
+
+    def _pose(self, outputs: dict) -> dict:
+        """Posa trovata da DWPreprocessor: un JSON con una voce per immagine, e qui l'immagine è una."""
+        text = next(o["openpose_json"][0] for o in outputs.values() if "openpose_json" in o)
+        return json.loads(text)[0]

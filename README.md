@@ -204,11 +204,53 @@ in silenzio un parametro che non conosce.
 ### Pose
 
 `assets/poses/` contiene gli scheletri OpenPose, 832×1216: `<nome>.json` con i 18 punti del corpo e
-`<nome>.png`, l'immagine data al ControlNet. Dopo aver aggiunto o modificato un JSON, ridisegna i PNG:
+`<nome>.png`, l'immagine data al ControlNet. Dopo aver modificato un JSON a mano, ridisegna i PNG:
 
 ```bash
 uv run scripts/render_poses.py
 ```
+
+Per riusare la posa di una vignetta riuscita o di una foto, con ComfyUI avviata:
+
+```bash
+uv run manga pose extract foto.jpg salto      # crea assets/poses/salto.json e salto.png
+```
+
+Poi basta `pose: salto` nelle vignette. Si estrae solo il corpo, senza mani né volto, e nell'immagine deve esserci
+una persona sola: se sono di più, ritagliala prima. Una posa esistente si sostituisce solo con `--force`: le immagini
+che la usano andranno rigenerate. Al primo uso il nodo DWPose scarica da solo i suoi modelli da Hugging Face.
+La posa nuova non entra nel dataset dei personaggi.
+
+## Vignette
+
+```bash
+uv run manga render mio-manga p001                 # tutte le vignette della pagina non ancora scelte
+uv run manga render mio-manga p001 --panel 2       # solo la vignetta della cella 2, anche se già scelta
+uv run manga render mio-manga p001 --variants 8    # 8 varianti invece di quelle di project.yaml
+uv run manga review mio-manga --target panels/p001 # scegli una variante per vignetta
+```
+
+In Claude Code la skill `/genera-pagina` fa tutti i passi. Serve ComfyUI avviata.
+
+Il prompt si compone da solo: inquadratura e angolo, poi per ogni personaggio trigger della LoRA, tratti, outfit,
+espressione e posa a testo libero, quindi oggetti, luogo e `prompt_extra`. Chi non ha una LoRA approvata
+(`manga lora approve`) si descrive solo con i tag della scheda, e somiglia meno a sé stesso da una vignetta all'altra.
+
+- **Formato**: quello della cella, portato al formato SDXL più vicino (circa 1 megapixel).
+- **Più personaggi**: l'immagine si divide in fasce verticali uguali, una a testa, nell'ordine dato da `position`
+  (a parità, quello della pagina). Prompt e LoRA di ciascuno valgono solo nella sua. Gli oggetti sono comuni a tutta
+  la vignetta: per dire chi li tiene scrivilo nella sua `pose` (es. `holding shinai`).
+- **Pose**: con il nome di una posa della libreria lo scheletro si adatta alla vignetta, altrimenti `pose` è testo.
+  Usa pose adatte all'inquadratura: `corsa` è una figura intera, `busto-fronte` un busto. Con un solo personaggio
+  `position` conta solo se ha una posa della libreria e la cella non è verticale: lì resta al centro. Con più personaggi dalla a tutti o a nessuno: lo scheletro
+  guida l'intera immagine, e chi ne è senza può venire male.
+- **`over-shoulder`**: con più personaggi si guardano tra loro; chi è di spalle si scrive nella sua `pose`
+  (`from behind`).
+- **Volti**: in `wide` e `full-body`, dove sono piccoli, vengono ridisegnati ingranditi (FaceDetailer).
+- **Luoghi**: la prima immagine di `references` della scheda guida l'atmosfera, con peso basso (IP-Adapter).
+
+Le vignette già scelte si saltano anche se cambi la pagina: per rifarle usa `--panel`. Ripetere il comando senza aver
+cambiato nulla non genera immagini nuove: aumenta `--variants` o usa "Rigenera" nella pagina di scelta.
 
 ## Scelta delle varianti
 

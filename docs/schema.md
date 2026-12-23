@@ -86,7 +86,7 @@ appearance: [shinai, bamboo sword, red tsuka, white string]
 |---|---|---|
 | `id`, `name` | obbligatori | come sopra |
 | `tags` | obbligatorio, almeno un tag | descrizione del luogo |
-| `references` | `[]` | immagini di riferimento per IP-Adapter, relative alla cartella del progetto |
+| `references` | `[]` | immagini di riferimento, relative alla cartella del progetto; le vignette usano la prima (IP-Adapter) |
 
 ```yaml
 id: palestra
@@ -132,10 +132,10 @@ Vignetta:
 | `shot` | obbligatorio | `close-up`, `medium`, `wide`, `full-body`, `over-shoulder` |
 | `angle` | `eye-level` | `eye-level`, `from-above`, `from-below`, `dutch` |
 | `characters` | `[]` | personaggi presenti (vedi sotto) |
-| `props` | `[]` | id di oggetti |
+| `props` | `[]` | id di oggetti; con più personaggi, chi li tiene si scrive nella sua `pose` |
 | `location` | nessuno | id di un luogo |
 | `prompt_extra`, `negative_extra` | `""` | tag aggiunti al prompt positivo / negativo |
-| `seed` | derivato | intero ≥ 0; se manca si ricava da progetto, pagina e vignetta (punto 3) |
+| `seed` | derivato | intero ≥ 0; è quello della prima variante, le altre usano i successivi; se manca si ricava da progetto, pagina e vignetta |
 | `dialogues` | `[]` | battute (vedi sotto) |
 
 Personaggio nella vignetta:
@@ -146,7 +146,7 @@ Personaggio nella vignetta:
 | `outfit` | — | **obbligatorio se la scheda ha outfit**, vietato se non ne ha |
 | `expression` | nessuna | es. `smile`, `surprised` |
 | `pose` | nessuna | nome di una posa della libreria (`assets/poses/`, es. `camminata`) o testo libero |
-| `position` | `center` | `left`, `center`, `right` nella vignetta |
+| `position` | `center` | `left`, `center`, `right`: ordine dei personaggi da sinistra; con uno solo, conta se `pose` è della libreria e la cella non è verticale |
 
 Battuta:
 

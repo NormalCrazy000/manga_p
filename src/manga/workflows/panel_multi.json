@@ -1,0 +1,258 @@
+{
+  "checkpoint": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "{{checkpoint}}"
+    }
+  },
+  "lora": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": ["checkpoint", 0],
+      "clip": ["checkpoint", 1],
+      "lora_name": "{{lora_file}}",
+      "strength_model": "{{lora_weight}}",
+      "strength_clip": "{{lora_weight}}"
+    }
+  },
+  "positive": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["lora", 1],
+      "text": "{{prompt}}"
+    }
+  },
+  "negative": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["lora", 1],
+      "text": "{{negative}}"
+    }
+  },
+  "common_positive": {
+    "class_type": "ConditioningSetAreaStrength",
+    "inputs": {
+      "conditioning": ["positive", 0],
+      "strength": 0.5
+    }
+  },
+  "common_negative": {
+    "class_type": "ConditioningSetAreaStrength",
+    "inputs": {
+      "conditioning": ["negative", 0],
+      "strength": 0.5
+    }
+  },
+  "region_lora": {
+    "class_type": "CreateHookLora",
+    "inputs": {
+      "lora_name": "{{region_lora_file}}",
+      "strength_model": "{{region_lora_weight}}",
+      "strength_clip": "{{region_lora_weight}}"
+    }
+  },
+  "region_clip": {
+    "class_type": "SetClipHooks",
+    "inputs": {
+      "clip": ["lora", 1],
+      "hooks": ["region_lora", 0],
+      "apply_to_conds": true,
+      "schedule_clip": false
+    }
+  },
+  "region_positive": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["region_clip", 0],
+      "text": "{{region_prompt}}"
+    }
+  },
+  "region_negative": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["region_clip", 0],
+      "text": "{{region_negative}}"
+    }
+  },
+  "region_blank": {
+    "class_type": "SolidMask",
+    "inputs": {
+      "value": 0.0,
+      "width": "{{width}}",
+      "height": "{{height}}"
+    }
+  },
+  "region_band": {
+    "class_type": "SolidMask",
+    "inputs": {
+      "value": 1.0,
+      "width": "{{region_width}}",
+      "height": "{{height}}"
+    }
+  },
+  "region_mask": {
+    "class_type": "MaskComposite",
+    "inputs": {
+      "destination": ["region_blank", 0],
+      "source": ["region_band", 0],
+      "x": "{{region_x}}",
+      "y": 0,
+      "operation": "add"
+    }
+  },
+  "region": {
+    "class_type": "PairConditioningSetPropertiesAndCombine",
+    "inputs": {
+      "positive": ["common_positive", 0],
+      "negative": ["common_negative", 0],
+      "positive_NEW": ["region_positive", 0],
+      "negative_NEW": ["region_negative", 0],
+      "strength": 1.0,
+      "set_cond_area": "default",
+      "mask": ["region_mask", 0]
+    }
+  },
+  "ipadapter_model": {
+    "class_type": "IPAdapterModelLoader",
+    "inputs": {
+      "ipadapter_file": "{{ipadapter_file}}"
+    }
+  },
+  "clip_vision": {
+    "class_type": "CLIPVisionLoader",
+    "inputs": {
+      "clip_name": "{{clip_vision_file}}"
+    }
+  },
+  "reference": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "{{ipadapter_image}}"
+    }
+  },
+  "ipadapter": {
+    "class_type": "IPAdapterAdvanced",
+    "inputs": {
+      "model": ["lora", 0],
+      "ipadapter": ["ipadapter_model", 0],
+      "image": ["reference", 0],
+      "clip_vision": ["clip_vision", 0],
+      "weight": "{{ipadapter_weight}}",
+      "weight_type": "linear",
+      "combine_embeds": "concat",
+      "start_at": 0.0,
+      "end_at": 1.0,
+      "embeds_scaling": "V only"
+    }
+  },
+  "controlnet_model": {
+    "class_type": "ControlNetLoader",
+    "inputs": {
+      "control_net_name": "{{controlnet_file}}"
+    }
+  },
+  "controlnet_type": {
+    "class_type": "SetUnionControlNetType",
+    "inputs": {
+      "control_net": ["controlnet_model", 0],
+      "type": "openpose"
+    }
+  },
+  "pose": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "{{controlnet_image}}"
+    }
+  },
+  "controlnet": {
+    "class_type": "ControlNetApplyAdvanced",
+    "inputs": {
+      "positive": ["region", 0],
+      "negative": ["region", 1],
+      "control_net": ["controlnet_type", 0],
+      "image": ["pose", 0],
+      "vae": ["checkpoint", 2],
+      "strength": "{{controlnet_strength}}",
+      "start_percent": 0.0,
+      "end_percent": 1.0
+    }
+  },
+  "latent": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": "{{width}}",
+      "height": "{{height}}",
+      "batch_size": 1
+    }
+  },
+  "sampler": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["ipadapter", 0],
+      "positive": ["controlnet", 0],
+      "negative": ["controlnet", 1],
+      "latent_image": ["latent", 0],
+      "seed": "{{seed}}",
+      "steps": "{{steps}}",
+      "cfg": "{{cfg}}",
+      "sampler_name": "{{sampler}}",
+      "scheduler": "{{scheduler}}",
+      "denoise": 1.0
+    }
+  },
+  "decode": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["sampler", 0],
+      "vae": ["checkpoint", 2]
+    }
+  },
+  "face_detector": {
+    "class_type": "UltralyticsDetectorProvider",
+    "inputs": {
+      "model_name": "{{detect_file}}"
+    }
+  },
+  "face_detail": {
+    "class_type": "FaceDetailer",
+    "inputs": {
+      "image": ["decode", 0],
+      "model": ["lora", 0],
+      "clip": ["lora", 1],
+      "vae": ["checkpoint", 2],
+      "guide_size": 512,
+      "guide_size_for": true,
+      "max_size": 1024,
+      "seed": "{{seed}}",
+      "steps": "{{steps}}",
+      "cfg": "{{cfg}}",
+      "sampler_name": "{{sampler}}",
+      "scheduler": "{{scheduler}}",
+      "positive": ["controlnet", 0],
+      "negative": ["controlnet", 1],
+      "denoise": 0.5,
+      "feather": 5,
+      "noise_mask": true,
+      "force_inpaint": true,
+      "bbox_threshold": 0.5,
+      "bbox_dilation": 10,
+      "bbox_crop_factor": 3.0,
+      "sam_detection_hint": "center-1",
+      "sam_dilation": 0,
+      "sam_threshold": 0.93,
+      "sam_bbox_expansion": 0,
+      "sam_mask_hint_threshold": 0.7,
+      "sam_mask_hint_use_negative": "False",
+      "drop_size": 10,
+      "bbox_detector": ["face_detector", 0],
+      "wildcard": "",
+      "cycle": 1
+    }
+  },
+  "image": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": ["face_detail", 0]
+    }
+  }
+}
