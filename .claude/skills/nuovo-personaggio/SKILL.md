@@ -34,7 +34,8 @@ Nei comandi, `<cartella>` è `characters` per un personaggio e `props` per un og
 ## 3. Dataset
 
 1. `uv run manga character dataset <progetto> <id>`, in background: scrive il canonico nella scheda e
-   genera 40 immagini (20 per un oggetto).
+   genera 40 immagini (20 per un oggetto). Se `project.yaml` ha `auto_review: true`, poi usa la skill
+   `/auto-review` sul dataset.
 2. Apri la scelta con target `<cartella>/<id>/dataset`: l'utente tiene solo le immagini in cui tratti
    e proporzioni sono quelli del canonico, almeno 15 (10 per un oggetto). Gli abiti devono essere quelli
    di uno degli outfit della scheda, non per forza quello del canonico: nel dataset si alternano.

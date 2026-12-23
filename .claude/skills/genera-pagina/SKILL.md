@@ -23,13 +23,17 @@ scelta delle immagini è sempre dell'utente: non sceglierle al suo posto.
 scelte; per rifarne una sola aggiungi `--panel <cella>`. Se ComfyUI non risponde, chiedi all'utente di
 avviarla; per gli altri problemi usa `uv run manga doctor`. Un comando interrotto riparte da dove era arrivato.
 
+Se `project.yaml` ha `auto_review: true`, prima della scelta usa la skill `/auto-review` sulla pagina.
+
 ## 3. Scelta
 
 `uv run manga review <progetto> --target panels/<pagina>` resta attivo finché non viene chiuso: lancialo in
 background, dai all'utente l'indirizzo che stampa e aspetta che dica di aver finito, poi fermalo. Se
 preferisce dire i numeri in chat: `uv run manga select <progetto> panels/<pagina>/<cella> <n>`.
 
-Se nessuna variante va bene, "Rigenera" nella pagina ne aggiunge altre. Se è sbagliata la descrizione, concorda
+Se nessuna variante va bene, "Rigenera" nella pagina ne aggiunge altre. Con `auto_review: true` chiedi
+all'utente di avvisarti quando l'ha usato: ripeti `/auto-review`, che guarda solo le nuove, poi digli di salvare le note
+scritte (ricaricando si perdono) e di ricaricare la pagina per vedere gli scarti. Se è sbagliata la descrizione, concorda
 la modifica della vignetta (`pose`, `expression`, `prompt_extra`, `negative_extra`) e ripeti il passo 2 con `--panel`.
 
 ## 4. Riepilogo

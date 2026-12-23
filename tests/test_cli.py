@@ -1,5 +1,6 @@
 """Test della CLI `manga`: codici di uscita e collegamento dei comandi."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -432,3 +433,27 @@ def test_pose_extract(project, monkeypatch):
     result = runner.invoke(cli.app, ["pose", "extract", "foto.png", "salto", "--force"])
     assert result.exit_code == 0 and "assets/poses/salto.json" in result.output
     assert calls[-1] == (Path("foto.png"), "salto", Path("assets/poses"), True)
+
+
+# --- auto-review -------------------------------------------------------------------
+
+
+def test_autoreview(storyboard):
+    """prepare stampa il riepilogo in JSON, write legge gli esiti dallo standard input."""
+    folder = storyboard / "build/panels/p001/1"
+    write_variant(folder, "aaa", 1)
+    result = runner.invoke(cli.app, ["autoreview", "prepare", "storia", "p001"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)[0]["variants"][0]["file"] == "aaa.png"
+
+    checks = dict.fromkeys(("traits", "anatomy", "characters", "color"), True) | {"text": False}
+    verdicts = {"aaa.png": {"discarded": True, "reason": "filigrana", "checks": checks}}
+    write = ["autoreview", "write", "storia", "panels/p001/1"]
+    result = runner.invoke(cli.app, write, input=json.dumps(verdicts))
+    assert result.exit_code == 0 and "scartate 1 di 1" in result.output
+    assert (folder / "review.json").exists()
+    assert json.loads(runner.invoke(cli.app, ["autoreview", "prepare", "storia", "p001"]).output) == []
+
+    for args, text in ((write, "{"), (["autoreview", "prepare", "storia", "p009"], None)):
+        result = runner.invoke(cli.app, args, input=text)
+        assert result.exit_code == 1 and "ERRORE" in result.output

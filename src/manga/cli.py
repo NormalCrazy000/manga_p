@@ -1,5 +1,6 @@
 """CLI `manga`: punto d'ingresso dei comandi della pipeline."""
 
+import json
 import re
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from manga.models import download_models, write_extra_model_paths
 from manga.panels.render import panel_requests, panels_to_render
 from manga.poses import extract_pose
 from manga.project import ProjectError, load_project, load_yaml, new_project
+from manga.review.autoreview import prepare, write_review
 from manga.review.server import ReviewServer
 from manga.review.variants import find_element, list_elements
 from manga.schema import ID_PATTERN
@@ -40,6 +42,8 @@ lora_app = typer.Typer(no_args_is_help=True, help="Addestramento delle LoRA di p
 app.add_typer(lora_app, name="lora")
 pose_app = typer.Typer(no_args_is_help=True, help="Libreria di pose (assets/poses/).")
 app.add_typer(pose_app, name="pose")
+autoreview_app = typer.Typer(no_args_is_help=True, help="Controllo delle varianti da parte di Claude Code.")
+app.add_typer(autoreview_app, name="autoreview")
 
 # config.yaml, models.yaml, projects/ e assets/ stanno alla radice del repo: i comandi si lanciano da lì.
 CONFIG = Path("config.yaml")
@@ -414,3 +418,30 @@ def pose_extract(
         typer.echo(f"ERRORE  {e}", err=True)
         raise typer.Exit(1)
     typer.echo(f"salvata       {path} e {path.with_suffix('.png').name}")
+
+
+@autoreview_app.command("prepare")
+def autoreview_prepare(
+    nome: str = _PROGETTO,
+    pagina: str = typer.Argument(help="Pagina, es. p001, oppure un dataset, es. characters/aiko/dataset."),
+) -> None:
+    """Stampa in JSON le varianti da controllare e l'aspetto atteso dalle schede."""
+    try:
+        summaries = prepare(_project_dir(nome), pagina, LAYOUTS)
+    except (ValueError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(json.dumps(summaries, indent=2, ensure_ascii=False))
+
+
+@autoreview_app.command("write")
+def autoreview_write(
+    nome: str = _PROGETTO, elemento: str = typer.Argument(help="Id dato da prepare, es. panels/p001/1.")
+) -> None:
+    """Legge gli esiti in JSON dallo standard input, li controlla e li salva in review.json."""
+    try:
+        discarded, total = write_review(_project_dir(nome), elemento, typer.get_text_stream("stdin").read())
+    except (ValueError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"salvata       {elemento}: scartate {discarded} di {total}")
