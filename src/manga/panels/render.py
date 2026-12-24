@@ -64,7 +64,8 @@ def panel_requests(
 
     Scrive in build/poses/ lo scheletro della vignetta, se qualcuno ha una posa della libreria.
     """
-    cell = project.layouts[project.pages[page_name].layout].cells[panel.cell - 1]
+    layout = project.layouts[project.pages[page_name].layout].with_margin(project.project.page)
+    cell = layout.cells[panel.cell - 1]
     width, height = bucket(*cell.size_px(project.project.page))
     poses = {p.stem for p in poses_dir.glob("*.json")}
     prompts = panel_prompts(project, panel, poses)

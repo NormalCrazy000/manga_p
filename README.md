@@ -301,6 +301,28 @@ uv run manga autoreview write mio-manga panels/p001/1 < esiti.json  # controlla 
 `prepare` elenca solo le immagini senza un esito: dopo "Rigenera" si guardano solo le nuove. Per ripetere tutto cancella
 il `review.json` dell'elemento (formato in [`docs/schema.md`](docs/schema.md#scarti-reviewjson)).
 
+## Impaginazione
+
+Quando ogni vignetta di una pagina ha una scelta:
+
+```bash
+uv run manga compose mio-manga p001     # projects/mio-manga/build/pages/p001_art.png
+```
+
+Il risultato è la pagina senza testo, in scala di grigi e alla risoluzione di stampa. Le vignette si ingrandiscono 4 volte
+con il modello `upscale` di `models.yaml`, si ritagliano nelle celle del layout e ricevono retini e bordo nero. Serve
+ComfyUI avviata solo la prima volta: le immagini ingrandite restano in `build/upscale/`, così dopo aver cambiato
+ritaglio, retini o bordi la pagina si ricompone in pochi secondi. A parità di scelte e impostazioni il file è identico.
+
+Se manca una scelta il comando si ferma e dice quale. Si regola tutto dai file YAML ([`docs/schema.md`](docs/schema.md)):
+
+- **Ritaglio**: riempie la cella partendo dal centro; `focus` nella vignetta sposta il punto da tenere, es. `[0.5, 0.2]`
+  se una testa viene tagliata.
+- **Retini**: i grigi medi diventano punti; linee, neri pieni e bianco restano. `screentone` in `project.yaml` ne regola
+  l'intensità, `screentone: false` in una vignetta li toglie.
+- **Bordi e margini**: `page.border_mm` e `page.margin_mm` in `project.yaml`. Cambiare i margini cambia le proporzioni
+  delle celle: fallo prima di generare le vignette.
+
 ## Test
 
 ```bash

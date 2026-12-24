@@ -8,6 +8,9 @@ title: Nuovo manga
 #   width_mm: 128            # B6
 #   height_mm: 182
 #   dpi: 600
+#   margin_mm: 9             # se manca, quello del layout
+#   border_mm: 0.5           # bordo nero delle vignette
+# screentone: 1.0            # intensità dei retini, da 0 a 1
 # checkpoint: noobai-xl-1.1  # nome in models.yaml
 # variants: 4                # varianti generate per ogni vignetta
 # auto_review: false         # true: Claude scarta le varianti con errori evidenti

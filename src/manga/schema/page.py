@@ -1,6 +1,6 @@
 """Schema delle pagine (pages/pNNN.yaml): lo storyboard vignetta per vignetta."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
@@ -12,6 +12,8 @@ Angle = Literal["eye-level", "from-above", "from-below", "dutch"]
 Anchor = Literal[
     "top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"
 ]
+
+Unit = Annotated[float, Field(ge=0, le=1)]
 
 
 class PanelCharacter(SchemaModel):
@@ -57,6 +59,10 @@ class Panel(SchemaModel):
     negative_extra: str = ""
     # Se manca, il seed si deriva da progetto, pagina e vignetta (punto 3).
     seed: int | None = Field(None, ge=0)
+    # Punto dell'immagine (x, y da 0 a 1) da tenere al centro quando si ritaglia nella cella.
+    focus: tuple[Unit, Unit] = (0.5, 0.5)
+    # false: la vignetta conserva i suoi grigi.
+    screentone: bool = True
     dialogues: list[Dialogue] = []
 
 

@@ -34,6 +34,9 @@ le regole degli id: minuscole, cifre, `-` e `_`);
 | `style` | `bw` | `bw` (bianco e nero con retini); `color` è previsto ma non ancora supportato |
 | `reading_direction` | `rtl` | `rtl` giapponese (destra→sinistra) o `ltr` |
 | `page.width_mm`, `page.height_mm`, `page.dpi` | `128`, `182`, `600` | formato di stampa (B6 a 600 dpi = 3024×4299 px) |
+| `page.margin_mm` | quello del layout (circa 9) | distanza delle vignette dal bordo della pagina |
+| `page.border_mm` | `0.5` | spessore del bordo nero delle vignette; `0` = nessuno |
+| `screentone` | `1.0` | intensità dei retini, da `0` (grigi originali) a `1` (i grigi medi diventano punti neri su bianco) |
 | `checkpoint` | `noobai-xl-1.1` | nome del checkpoint in `models.yaml` |
 | `variants` | `4` | varianti generate per ogni vignetta (almeno 1) |
 | `auto_review` | `false` | `true`: le skill fanno scartare a Claude le varianti con errori evidenti, in vignette e dataset |
@@ -106,10 +109,11 @@ Layout disponibili: `splash`, `2-orizzontali`, `3-orizzontali`, `4-standard`,
 `grande+2-piccole`, `5-dinamico` (con un bordo obliquo). I template sono scritti in
 ordine di lettura `rtl`: con più colonne la prima cella è quella a destra. In un progetto
 con `reading_direction: ltr` le pagine vengono specchiate in orizzontale (x → 1 − x) al
-momento dell'impaginazione (punto 9), così `cell: 1` diventa la cella in alto a sinistra.
+momento dell'impaginazione, così `cell: 1` diventa la cella in alto a sinistra.
 
 Margini di circa 9 mm su ogni lato; spazio tra le vignette 0,02 in larghezza e 0,014 in
-altezza, circa 2,6 mm in entrambe le direzioni su B6.
+altezza, circa 2,6 mm in entrambe le direzioni su B6. Con `page.margin_mm` in `project.yaml` le celle si
+allargano o si stringono fino a quel margine, e lo spazio tra le vignette cambia in proporzione.
 
 ```yaml
 cells:
@@ -136,6 +140,8 @@ Vignetta:
 | `location` | nessuno | id di un luogo |
 | `prompt_extra`, `negative_extra` | `""` | tag aggiunti al prompt positivo / negativo |
 | `seed` | derivato | intero ≥ 0; è quello della prima variante, le altre usano i successivi; se manca si ricava da progetto, pagina e vignetta |
+| `focus` | `[0.5, 0.5]` | punto dell'immagine (x da sinistra, y dall'alto, da 0 a 1) da tenere al centro nel ritaglio |
+| `screentone` | `true` | `false`: la vignetta conserva i suoi grigi, senza retini |
 | `dialogues` | `[]` | battute (vedi sotto) |
 
 Personaggio nella vignetta:
