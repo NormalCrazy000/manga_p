@@ -1,0 +1,27 @@
+{
+  "panel": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "model": {
+    "class_type": "UpscaleModelLoader",
+    "inputs": {
+      "model_name": ""
+    }
+  },
+  "upscaled": {
+    "class_type": "ImageUpscaleWithModel",
+    "inputs": {
+      "upscale_model": ["model", 0],
+      "image": ["panel", 0]
+    }
+  },
+  "image": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": ["upscaled", 0]
+    }
+  }
+}

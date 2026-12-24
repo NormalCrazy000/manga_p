@@ -16,6 +16,7 @@ from manga.characters.sheet import (
     select_dataset,
 )
 from manga.comfy.client import ComfyClient, ComfyError
+from manga.compose.page import compose_page, upscale
 from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
 from manga.generate import MAX_SEED, GenRequest, Lora, generate
@@ -445,3 +446,23 @@ def autoreview_write(
         typer.echo(f"ERRORE  {e}", err=True)
         raise typer.Exit(1)
     typer.echo(f"salvata       {elemento}: scartate {discarded} di {total}")
+
+
+@app.command()
+def compose(
+    nome: str = _PROGETTO, pagina: str = typer.Argument(help="Nome della pagina in pages/, es. p001.")
+) -> None:
+    """Compone la pagina senza testo dalle vignette scelte: ritaglio, retini e bordi, alla risoluzione di stampa."""
+    root = _project_dir(nome)
+    cfg, models = _load()
+    client = ComfyClient(cfg.comfyui.url)
+    try:
+        path = compose_page(
+            load_project(root, LAYOUTS),
+            pagina,
+            lambda source: upscale(source, root / "build/upscale", models, client),
+        )
+    except (ValueError, ProjectError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"composta      {path}")

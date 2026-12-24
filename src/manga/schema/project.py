@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from manga.schema import SchemaModel
 
@@ -15,6 +15,17 @@ class PageFormat(SchemaModel):
     width_mm: float = Field(128, gt=0)
     height_mm: float = Field(182, gt=0)
     dpi: int = Field(600, gt=0)
+    # Distanza delle vignette dal bordo della pagina; se manca, quella del template di layout.
+    margin_mm: float | None = Field(None, ge=0)
+    # Spessore del bordo nero delle vignette.
+    border_mm: float = Field(0.5, ge=0)
+
+    @model_validator(mode="after")
+    def _margin_fits(self) -> "PageFormat":
+        """Tra i margini deve restare spazio per le vignette."""
+        if self.margin_mm is not None and 2 * self.margin_mm >= min(self.width_mm, self.height_mm):
+            raise ValueError("margin_mm troppo grande per la pagina")
+        return self
 
     def size_px(self) -> tuple[int, int]:
         """Dimensioni della pagina in pixel alla risoluzione di stampa."""
@@ -46,6 +57,8 @@ class Project(SchemaModel):
     checkpoint: str = "noobai-xl-1.1"
     variants: int = Field(4, ge=1)
     auto_review: bool = False
+    # Intensità dei retini: 0 = grigi originali, 1 = i grigi medi diventano punti neri su bianco.
+    screentone: float = Field(1.0, ge=0, le=1)
     fonts: Fonts = Field(default_factory=Fonts)
 
     @field_validator("style")

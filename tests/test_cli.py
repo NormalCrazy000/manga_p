@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from typer.testing import CliRunner
 
 from conftest import write_variant
@@ -457,3 +458,22 @@ def test_autoreview(storyboard):
     for args, text in ((write, "{"), (["autoreview", "prepare", "storia", "p009"], None)):
         result = runner.invoke(cli.app, args, input=text)
         assert result.exit_code == 1 and "ERRORE" in result.output
+
+
+# --- impaginazione -----------------------------------------------------------------
+
+
+def test_compose(storyboard, monkeypatch):
+    """Compone la pagina dalle vignette scelte; se ne manca una, l'errore la nomina."""
+    result = runner.invoke(cli.app, ["compose", "storia", "p001"])
+    assert result.exit_code == 1 and "ERRORE" in result.output and "panels/p001/1" in result.output
+
+    for cell in (1, 2, 3):
+        folder = storyboard / f"build/panels/p001/{cell}"
+        write_variant(folder, "v", 1)
+        Image.new("L", (64, 64), 0).save(folder / "v.png")
+        runner.invoke(cli.app, ["select", "storia", f"panels/p001/{cell}", "1"])
+    monkeypatch.setattr(cli, "upscale", lambda source, folder, models, client: source)
+    result = runner.invoke(cli.app, ["compose", "storia", "p001"])
+    assert result.exit_code == 0, result.output
+    assert "projects/storia/build/pages/p001_art.png" in result.output

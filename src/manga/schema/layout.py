@@ -28,3 +28,20 @@ class Layout(SchemaModel):
     """Template di pagina; le celle sono elencate in ordine di lettura (`cell: 1` è la prima)."""
 
     cells: list[Cell] = Field(min_length=1)
+
+    def with_margin(self, page: PageFormat) -> "Layout":
+        """Il layout con le vignette a page.margin_mm dal bordo; se non è indicato, com'è nel template."""
+        if page.margin_mm is None:
+            return self
+        points = [p for cell in self.cells for p in cell.polygon]
+        # Per x e per y: inizio e ampiezza dell'area delle celle, e margine come frazione della pagina.
+        axes = []
+        for values, size in zip(zip(*points), (page.width_mm, page.height_mm)):
+            low, margin = min(values), page.margin_mm / size
+            axes.append((low, max(values) - low, margin))
+        # Si allarga o stringe tutto insieme: anche lo spazio tra le vignette cambia in proporzione.
+        def move(point: tuple[float, float]) -> tuple[float, ...]:
+            """Porta un punto dall'area del template a quella tra i margini."""
+            return tuple(m + (v - low) / span * (1 - 2 * m) for v, (low, span, m) in zip(point, axes))
+
+        return Layout(cells=[Cell(polygon=[move(p) for p in cell.polygon]) for cell in self.cells])

@@ -179,6 +179,15 @@ def test_requests_single(project):
     assert r.face_detail is True  # inquadratura larga
 
 
+def test_requests_follow_margin(project):
+    """Il formato è quello della cella con i margini del progetto."""
+    project.project.page.margin_mm = 50
+    r = panel_requests(project, "p001", panel(characters=[AIKO]), 1, POSES)[0]
+    layout = project.layouts["grande+2-piccole"].with_margin(project.project.page)
+    assert (r.width, r.height) == bucket(*layout.cells[0].size_px(project.project.page))
+    assert r.width < r.height
+
+
 def test_requests_face_detail_only_in_wide_shots(project):
     """Nei primi piani il volto è già grande, e senza personaggi non c'è."""
     close, empty = panel(shot="close-up", characters=[AIKO]), panel(shot="wide", location="palestra")

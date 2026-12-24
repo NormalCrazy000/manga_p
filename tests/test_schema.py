@@ -52,6 +52,13 @@ def test_project_invalid(data):
         Project.model_validate(data)
 
 
+@pytest.mark.parametrize("page", [{"margin_mm": 64}, {"margin_mm": -1}, {"border_mm": -1}])
+def test_page_format_invalid(page):
+    """Margini che non lasciano spazio alle vignette e misure negative sono errori."""
+    with pytest.raises(ValidationError):
+        PageFormat.model_validate(page)
+
+
 def test_page_format_size_px():
     """B6 a 600 dpi: 128×182 mm → 3024×4299 px."""
     assert PageFormat().size_px() == (3024, 4299)
@@ -126,6 +133,17 @@ def test_layout_cell_size_px():
         {"cells": [{"polygon": [[0.0, 0.0], [0.5, 0.0], [0.5, 0.25], [0.0, 0.25]]}]}
     )
     assert layout.cells[0].size_px(PageFormat()) == (1512, 1075)
+
+
+def test_layout_with_margin():
+    """Il margine del progetto sostituisce quello del template; senza, il template resta com'è."""
+    cells = [{"polygon": [[0.1, 0.2], [0.9, 0.2], [0.9, 0.4]]}, {"polygon": [[0.1, 0.5], [0.9, 0.5], [0.9, 0.8]]}]
+    layout = Layout.model_validate({"cells": cells})
+    assert layout.with_margin(PageFormat()) == layout
+    moved = layout.with_margin(PageFormat(width_mm=100, height_mm=200, margin_mm=0))
+    assert moved.cells[0].polygon == [(0, 0), (1, 0), (1, pytest.approx(1 / 3))]
+    moved = layout.with_margin(PageFormat(width_mm=100, height_mm=200, margin_mm=20))
+    assert moved.cells[1].polygon[2] == pytest.approx((0.8, 0.9))
 
 
 def test_layout_oblique_cell_size_px():
