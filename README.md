@@ -120,6 +120,11 @@ uv run manga validate mio-manga   # controlla tutti i file e i riferimenti tra l
 `validate` stampa ogni errore come `file:riga: campo: messaggio` ed esce con codice 1 se
 ne trova. I template di layout delle pagine sono in `assets/layouts/`.
 
+I file si scrivono a mano, oppure in Claude Code con la skill `/testo-a-yaml`: le dai una sceneggiatura o la descrizione
+di un personaggio in testo libero, e lei scrive pagine e schede riusando quelle che ci sono già, sceglie i layout e
+controlla tutto con `validate`. Prima di creare una scheda nuova chiede conferma, e alla fine elenca le scelte che il
+testo lasciava aperte. Claude Code usa l'abbonamento, non un'API a pagamento, ma il testo viene inviato ad Anthropic.
+
 ## Generazione di prova
 
 Con ComfyUI avviata e i modelli scaricati:

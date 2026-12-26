@@ -1,0 +1,8 @@
+id: hana
+name: Hana Mori
+appearance: [1girl, short hair, brown hair, bangs, grey eyes, tall, toned, teenage]
+outfits:
+  scuola: [school uniform, serafuku, blue neckerchief, pleated skirt]
+  kendo: [kendogi, hakama]
+marks: [mole under eye]
+negative: [glasses]

@@ -1,0 +1,38 @@
+layout: grande+2-piccole
+panels:
+  - cell: 1
+    shot: wide
+    location: tetto
+    characters:
+      - id: aiko
+        outfit: kendo
+        pose: leaning on fence, holding shinai, looking afar
+    props: [shinai]
+    prompt_extra: sunset
+  - cell: 2
+    shot: full-body
+    location: tetto
+    characters:
+      - id: ren
+        outfit: scuola
+        expression: open mouth
+        pose: corsa
+    prompt_extra: sunset
+    dialogues:
+      - speaker: ren
+        type: shout
+        text: "Aiko! Ti ho cercata dappertutto!"
+  - cell: 3
+    shot: close-up
+    location: tetto
+    characters:
+      - id: aiko
+        outfit: kendo
+        expression: worried, looking away
+    prompt_extra: sunset
+    dialogues:
+      - speaker: aiko
+        text: "Domenica c'è il torneo."
+      - speaker: aiko
+        type: thought
+        text: "Non sono pronta."
