@@ -1,6 +1,7 @@
 """Test della CLI `manga`: codici di uscita e collegamento dei comandi."""
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from manga import cli, doctor
 from manga.characters.sheet import load_sheet
 from manga.comfy.client import ComfyError
 from manga.generate import Generated
+from manga.project import load_project
 from manga.review.server import ReviewServer
 from manga.review.variants import find_element
 from manga.selections import load_selections
@@ -520,3 +522,62 @@ def test_page_checks_detector_first(storyboard, monkeypatch):
     monkeypatch.setattr(cli, "compose_page", lambda *args: composed.append(args))
     result = runner.invoke(cli.app, ["page", "storia", "p001"])
     assert result.exit_code == 1 and "detect" in result.output and composed == []
+
+
+# --- esportazione ------------------------------------------------------------------
+
+
+@pytest.fixture
+def ready(storyboard, monkeypatch):
+    """Il progetto di esempio con tutte le vignette scelte, senza bisogno di ComfyUI né del modello dei volti."""
+    monkeypatch.setattr(cli, "FONTS", REPO / "assets/fonts")
+    monkeypatch.setattr(cli, "load_detector", lambda cfg, models: lambda image: [])
+    monkeypatch.setattr(cli, "upscale", lambda source, folder, models, client: source)
+    for page in ("p001", "p002"):
+        for panel in load_project(storyboard, cli.LAYOUTS).pages[page].panels:
+            element = f"panels/{page}/{panel.cell}"
+            write_variant(storyboard / "build" / element, "v", 1)
+            Image.new("L", (64, 64), 0).save(storyboard / "build" / element / "v.png")
+            runner.invoke(cli.app, ["select", "storia", element, "1"])
+    return storyboard
+
+
+def test_export(ready):
+    """Prepara le pagine mancanti ed esporta nei tre formati; la seconda volta non rifà nulla."""
+    result = runner.invoke(cli.app, ["export", "storia"])
+    assert result.exit_code == 0, result.output
+    assert result.output.count("con testo") == 2
+    export = ready / "build/export"
+    assert sorted(p.name for p in export.iterdir()) == ["png", "storia.cbz", "storia.pdf"]
+    assert "projects/storia/build/export/storia.pdf" in result.output
+
+    result = runner.invoke(cli.app, ["export", "storia", "--no-build"])
+    assert result.exit_code == 0 and "con testo" not in result.output
+
+    # Si rifà solo la pagina cambiata.
+    os.utime(ready / "pages/p002.yaml", (4e9, 4e9))
+    result = runner.invoke(cli.app, ["export", "storia", "--format", "cbz"])
+    assert result.exit_code == 0 and result.output.count("con testo") == 1
+
+
+def test_export_options(ready):
+    """--pages e --format limitano pagine e uscite: le altre pagine non si preparano nemmeno."""
+    result = runner.invoke(cli.app, ["export", "storia", "--pages", "2", "--format", "png, cbz"])
+    assert result.exit_code == 0, result.output
+    assert not (ready / "build/pages/p001.png").exists()
+    assert sorted(p.name for p in (ready / "build/export").iterdir()) == ["png", "storia.cbz"]
+
+
+def test_export_no_build(ready):
+    """Con --no-build le pagine da rifare sono un errore che le nomina tutte, e non si scrive nulla."""
+    result = runner.invoke(cli.app, ["export", "storia", "--no-build"])
+    assert result.exit_code == 1 and "ERRORE" in result.output and "p001, p002" in result.output
+    assert not (ready / "build/pages").exists() and not (ready / "build/export").exists()
+
+
+def test_export_errors(ready):
+    """Formato o pagina sconosciuti si segnalano prima di preparare le pagine."""
+    for args, message in ((["--format", "png,epub"], "epub"), (["--pages", "1-9"], "9")):
+        result = runner.invoke(cli.app, ["export", "storia", *args])
+        assert result.exit_code == 1 and "ERRORE" in result.output and message in result.output
+    assert not (ready / "build/pages").exists()

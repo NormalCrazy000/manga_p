@@ -350,6 +350,31 @@ copia lì i file e indicali in `fonts` di `project.yaml`. [Anime Ace](https://bl
 fumetti indipendenti ma non si può ridistribuire: i file `anime*` in quella cartella sono ignorati da git. Controlla che il
 font scelto abbia le lettere accentate.
 
+## Esportazione
+
+```bash
+uv run manga export mio-manga                                 # tutte le pagine, in PNG, PDF e CBZ
+uv run manga export mio-manga --pages 1-10 --format pdf,cbz   # da p001 a p010, solo PDF e CBZ
+uv run manga export mio-manga --no-build                      # si ferma se una pagina è da rifare
+```
+
+I risultati vanno in `projects/mio-manga/build/export/` e sostituiscono quelli dell'esportazione precedente, anche se
+era di altre pagine:
+
+- **`png/`**: le pagine finali, una per file, con il loro nome.
+- **`mio-manga.pdf`**: una pagina per foglio, alle dimensioni di stampa di `project.yaml` (B6 se non cambiate) e senza
+  perdita di qualità.
+- **`mio-manga.cbz`**: per i lettori di fumetti, con le pagine numerate di seguito e un `ComicInfo.xml` che riporta
+  `title` e il verso di `reading_direction`.
+
+Le pagine mancanti, o più vecchie di `project.yaml`, del loro file, del layout o di `selections.yaml`, si rifanno prima
+come con `manga page`; con `--no-build` il comando si ferma e le elenca. Qualsiasi modifica a `selections.yaml`, anche
+una nota o la scelta di un ritratto, fa rifare tutte le pagine: ComfyUI serve solo per le vignette non ancora
+ingrandite. Se cambi un font in `assets/fonts/` senza cambiarne il nome, rifai le pagine con `manga page`.
+
+`--pages` usa i numeri dei nomi dei file (`p007` è la 7): quelli dell'intervallo devono esistere tutti, e i file con nomi
+di altro tipo, es. `p002b`, restano fuori. L'ordine è quello dei nomi.
+
 ## Test
 
 ```bash

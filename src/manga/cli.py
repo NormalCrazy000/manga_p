@@ -19,6 +19,7 @@ from manga.comfy.client import ComfyClient, ComfyError
 from manga.compose.page import compose_page, upscale
 from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
+from manga.export import FORMATS, export_chapter, select_pages, stale_pages
 from manga.generate import MAX_SEED, GenRequest, Lora, generate
 from manga.lettering.balloons import letter_page
 from manga.lettering.detect import Detector, load_detector
@@ -504,3 +505,33 @@ def page(nome: str = _PROGETTO, pagina: str = _PAGINA) -> None:
     except (ValueError, ProjectError, ComfyError) as e:
         typer.echo(f"ERRORE  {e}", err=True)
         raise typer.Exit(1)
+
+
+@app.command()
+def export(
+    nome: str = _PROGETTO,
+    pages: str | None = typer.Option(None, "--pages", help="Una pagina o un intervallo, es. 1-10; senza, tutte."),
+    formats: str = typer.Option(",".join(FORMATS), "--format", help="Formati separati da virgole."),
+    no_build: bool = typer.Option(False, "--no-build", help="Errore se una pagina è da rifare, invece di rifarla."),
+) -> None:
+    """Esporta il capitolo in PNG, PDF e CBZ, dopo aver rifatto le pagine mancanti o superate."""
+    try:
+        chosen = [f.strip() for f in formats.split(",")]
+        if unknown := [f for f in chosen if f not in FORMATS]:
+            raise ValueError(f"--format {unknown[0]}: formato sconosciuto (sono {', '.join(FORMATS)})")
+        project = load_project(_project_dir(nome), LAYOUTS)
+        names = select_pages(project, pages)
+        stale = stale_pages(project, names, LAYOUTS)
+        if stale and no_build:
+            raise ValueError(f"pagine mancanti o superate: {', '.join(stale)} (manga page {nome} <pagina>)")
+        if stale:
+            detector = load_detector(*_load())
+            for pagina in stale:
+                _compose(project, pagina)
+                _letter(project, pagina, detector)
+        paths = export_chapter(project, names, chosen)
+    except (ValueError, ProjectError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+    for path in paths:
+        typer.echo(f"esportato     {path}")

@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "httpx",
+    "img2pdf",
     "numpy",
     "onnxruntime-gpu[cuda,cudnn]",
     "pillow",
@@ -19,7 +20,7 @@ dependencies = [
 manga = "manga.cli:app"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = ["pikepdf", "pytest"]
 
 [build-system]
 requires = ["hatchling"]
