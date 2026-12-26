@@ -17,3 +17,6 @@ tools/
 *.pt
 *.pth
 *.onnx
+
+# Anime Ace: la licenza non permette di distribuirlo
+/assets/fonts/[Aa]nime*

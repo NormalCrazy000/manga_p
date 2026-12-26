@@ -51,9 +51,17 @@ models:
     folder: tagger
     file: wd-eva02-large-tagger-v3-tags.csv
 
-  # Rilevatore di volti anime YOLOv8 (ultralytics): balloon e FaceDetailer.
+  # Rilevatore di volti anime YOLOv8 (ultralytics) per FaceDetailer.
   - name: anime-face-yolov8s
     url: https://huggingface.co/deepghs/anime_face_detection/resolve/784dc4c0bb692351ddcdbe6131a050b17d3025d5/face_detect_v1.4_s/model.pt
     sha256: 13e0d8356e62fecb5a5796f5b1db3aaee3beb2c17dd41a6aadcb6ffe2f63b6b8
     folder: detect
     file: anime-face-yolov8s-v1.4.pt
+
+  # Lo stesso rilevatore in ONNX, per i balloon: `manga letter` lo usa senza ComfyUI. Resta dopo il
+  # .pt, perché FaceDetailer usa il primo della cartella detect.
+  - name: anime-face-yolov8s-onnx
+    url: https://huggingface.co/deepghs/anime_face_detection/resolve/784dc4c0bb692351ddcdbe6131a050b17d3025d5/face_detect_v1.4_s/model.onnx
+    sha256: 403b5bc93b6ff789b7d183418df4a1364049bac00c24acd927604a7ff6891483
+    folder: detect
+    file: anime-face-yolov8s-v1.4.onnx

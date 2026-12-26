@@ -323,6 +323,33 @@ Se manca una scelta il comando si ferma e dice quale. Si regola tutto dai file Y
 - **Bordi e margini**: `page.border_mm` e `page.margin_mm` in `project.yaml`. Cambiare i margini cambia le proporzioni
   delle celle: fallo prima di generare le vignette.
 
+## Balloon
+
+```bash
+uv run manga letter mio-manga p001      # dalla pagina composta a projects/mio-manga/build/pages/p001.png
+uv run manga page mio-manga p001        # compose e letter insieme
+```
+
+`letter` aggiunge alla pagina già composta le battute di `dialogues`: non serve ComfyUI, solo il modello
+`anime-face-yolov8s-onnx` (`manga models download --only anime-face-yolov8s-onnx`). Se hai cambiato scelte, ritagli,
+layout o formato della pagina usa `page`, che rifà anche la composizione.
+
+- **Forma**: ovale per `speech`, nuvola con bollini per `thought`, bordo a punte per `shout`, riquadro per `narration`.
+- **Posizione**: in alto e vicino a chi parla, senza coprire i volti, nell'ordine di lettura di `reading_direction`: scrivi
+  le battute nell'ordine in cui vanno lette. `anchor` in una battuta ne fissa il posto, anche sopra un volto. A parità di
+  file il risultato è identico.
+- **Coda**: va verso il volto di chi parla, riconosciuto dalla sua `position`. Chi non è tra i `characters` della vignetta
+  è fuori campo, e il suo balloon non ha coda; manca anche se il balloon è quasi attaccato al volto o al bordo.
+- **Testo**: va a capo da solo; se non c'è posto si rimpicciolisce, da 9 a 6,5 punti, in tutta la vignetta.
+
+Un `AVVISO` nomina le battute da sistemare: quelle che non entrano, e che non vengono disegnate, e quelle che coprono un
+volto o escono dall'ordine di lettura. Accorcia il testo, spostalo con `anchor` o usa una cella più grande.
+
+I font sono in `assets/fonts/`: quelli predefiniti sono Comic Neue (licenza OFL, in `ComicNeue-OFL.txt`). Per usarne altri
+copia lì i file e indicali in `fonts` di `project.yaml`. [Anime Ace](https://blambot.com/pages/licensing) è gratuito per i
+fumetti indipendenti ma non si può ridistribuire: i file `anime*` in quella cartella sono ignorati da git. Controlla che il
+font scelto abbia le lettere accentate.
+
 ## Test
 
 ```bash
