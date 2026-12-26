@@ -10,8 +10,8 @@ from ruamel.yaml import YAML
 from manga.config import Config, ModelEntry
 
 # Cartelle di models_dir per tipo di modello di ComfyUI. "tagger" manca perché
-# lo usa la pipeline direttamente, non ComfyUI; "ultralytics_bbox" è la chiave
-# registrata da ComfyUI-Impact-Subpack per i rilevatori YOLO usati da FaceDetailer.
+# lo usa la pipeline direttamente, non ComfyUI; "onnx" è la chiave registrata da
+# ComfyUI-Impact-Pack per i rilevatori in ONNX usati da FaceDetailer.
 COMFY_FOLDERS = {
     "checkpoints": "checkpoints",
     "loras": "loras",
@@ -19,7 +19,7 @@ COMFY_FOLDERS = {
     "ipadapter": "ipadapter",
     "clip_vision": "clip_vision",
     "upscale_models": "upscale",
-    "ultralytics_bbox": "detect",
+    "onnx": "detect",
 }
 
 _CHUNK = 1024 * 1024

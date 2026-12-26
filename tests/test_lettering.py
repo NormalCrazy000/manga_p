@@ -72,7 +72,7 @@ def test_detector_input(tmp_path, monkeypatch):
 
 
 def test_load_detector_missing(cfg):
-    """Senza la voce o senza il file .onnx, l'errore dice cosa fare; il .pt di FaceDetailer non va bene."""
+    """Senza la voce o senza il file .onnx, l'errore dice cosa fare; un .pt non va bene."""
     pt = ModelEntry(name="volti", url="http://x", sha256="a" * 64, folder="detect", file="volti.pt")
     with pytest.raises(ValueError, match="models.yaml"):
         load_detector(cfg, [pt])

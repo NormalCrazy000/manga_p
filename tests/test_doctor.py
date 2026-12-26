@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from manga import doctor
-from manga.config import ModelEntry
+from manga.config import CustomNode, ModelEntry
 
 DATA = b"modello"
 
@@ -110,17 +110,18 @@ def test_torch_cuda_fails(monkeypatch, run):
 # --- sd-scripts ---------------------------------------------------------------------
 
 
-def test_sd_scripts(tmp_path, monkeypatch):
-    """sd-scripts assente o senza CUDA: ERRORE col comando di installazione; installato: OK."""
-    monkeypatch.setattr(doctor.subprocess, "run", fake_run("2.8.0+cu128 True\n"))
-    c = doctor.check_sd_scripts(tmp_path)
-    assert not c.ok and "setup_sd_scripts.sh" in c.hint
-    (tmp_path / "sdxl_train_network.py").touch()
-    c = doctor.check_sd_scripts(tmp_path)
+def test_sd_scripts(monkeypatch):
+    """Il container con la GPU dà OK con la versione di torch; altrimenti ERRORE con ciò che manca."""
+    monkeypatch.setattr(doctor, "check_container", lambda: "2.8.0+cu128")
+    c = doctor.check_sd_scripts()
     assert c.ok and "2.8.0" in c.message
-    monkeypatch.setattr(doctor.subprocess, "run", fake_run("2.8.0+cu128 False\n"))
-    c = doctor.check_sd_scripts(tmp_path)
-    assert not c.ok and "setup_sd_scripts.sh" in c.hint
+
+    def missing():
+        raise ValueError("Docker non installato")
+
+    monkeypatch.setattr(doctor, "check_container", missing)
+    c = doctor.check_sd_scripts()
+    assert not c.ok and "Docker" in c.message and "README" in c.hint
 
 
 # --- ComfyUI raggiungibile ------------------------------------------------------
@@ -150,17 +151,35 @@ def test_comfyui_unreachable(handler):
 # --- nodi custom ------------------------------------------------------------------
 
 
+def make_node(folder: Path) -> str:
+    """Crea un nodo installato con git; restituisce il suo commit."""
+    folder.mkdir(parents=True, exist_ok=True)
+    git = ["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    return subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+
 def test_custom_nodes(tmp_path):
-    """Ogni nodo custom richiesto ha il suo controllo; quelli mancanti falliscono."""
+    """Ogni nodo deve esserci ed essere al commit bloccato; il suggerimento dice come arrivarci."""
+    # Come nella realtà: anche ComfyUI è un repo git, e il suo commit non è quello dei nodi.
+    comfy = make_node(tmp_path)
     nodes = tmp_path / "custom_nodes"
-    nodes.mkdir()
-    (nodes / "ComfyUI-Manager").mkdir()
-    checks = {c.name: c for c in doctor.check_custom_nodes(tmp_path)}
-    assert set(checks) == {f"nodo {n}" for n in doctor.CUSTOM_NODES}
-    assert checks["nodo ComfyUI-Manager"].ok
-    assert not checks["nodo ComfyUI-Impact-Pack"].ok
-    # Il caricatore dei modelli YOLO per FaceDetailer sta nel Subpack.
-    assert "nodo ComfyUI-Impact-Subpack" in checks
+    commit = make_node(nodes / "giusto")
+    before = make_node(nodes / "diverso")
+    (nodes / "zip").mkdir()
+    wanted = {"giusto": commit, "diverso": "b" * 40, "zip": comfy, "assente": "d" * 40}
+    entries = [CustomNode(name=n, url=f"https://x/{n}", commit=c) for n, c in wanted.items()]
+    good, different, no_git, missing = doctor.check_custom_nodes(tmp_path, entries)
+    assert good.ok and good.name == "nodo giusto"
+    assert not different.ok and before[:7] in different.message and "b" * 40 in different.hint
+    assert not no_git.ok and "senza git" in no_git.message
+    # Rinominata lì dentro, ComfyUI la caricherebbe insieme a quella nuova.
+    assert "fuori da custom_nodes" in no_git.hint
+    assert not missing.ok and "git clone https://x/assente" in missing.hint and "d" * 40 in missing.hint
+    # Il controllo avvisa soltanto.
+    head = (nodes / "diverso/.git/HEAD").read_text()
+    assert head.startswith("ref:")
 
 
 # --- modelli ----------------------------------------------------------------------

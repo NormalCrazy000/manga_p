@@ -1,10 +1,10 @@
-"""Test del caricamento di config.yaml e models.yaml."""
+"""Test del caricamento di config.yaml, models.yaml e custom_nodes.yaml."""
 
 from pathlib import Path
 
 import pytest
 
-from manga.config import ConfigError, load_config, load_models
+from manga.config import ConfigError, load_config, load_custom_nodes, load_models
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -95,3 +95,18 @@ def test_repo_files_are_valid():
     load_config(REPO / "config.yaml")
     models = load_models(REPO / "models.yaml")
     assert any(m.folder == "checkpoints" for m in models)
+
+
+def test_repo_custom_nodes():
+    """I nodi del repo sono bloccati a un commit e comprendono quelli usati dai workflow."""
+    names = {n.name for n in load_custom_nodes(REPO / "custom_nodes.yaml")}
+    assert {"ComfyUI_IPAdapter_plus", "comfyui_controlnet_aux", "ComfyUI-Impact-Pack"} <= names
+
+
+def test_custom_node_commit_must_be_complete(tmp_path):
+    """Un tag, un ramo o un commit abbreviato non bloccano la versione: sono errori."""
+    f = tmp_path / "custom_nodes.yaml"
+    for commit in ("main", "v1.0", "abc1234"):
+        f.write_text(f"nodes:\n  - {{name: a, url: 'https://x', commit: {commit}}}\n")
+        with pytest.raises(ConfigError, match="commit"):
+            load_custom_nodes(f)

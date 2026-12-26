@@ -1,9 +1,9 @@
-"""Caricamento e validazione di config.yaml e models.yaml."""
+"""Caricamento e validazione di config.yaml, models.yaml e custom_nodes.yaml."""
 
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from ruamel.yaml import YAML, YAMLError
 
 # Sottocartelle di models_dir: l'elenco chiuso evita refusi che ComfyUI non troverebbe.
@@ -79,6 +79,21 @@ class _ModelsFile(BaseModel):
         return self
 
 
+class CustomNode(BaseModel):
+    """Un nodo di custom_nodes.yaml: la sua cartella in ComfyUI/custom_nodes, il repo e il commit bloccato."""
+
+    name: str
+    url: str
+    # Per intero: un tag o un ramo possono spostarsi.
+    commit: str = Field(pattern=r"^[0-9a-f]{40}$")
+
+
+class _CustomNodesFile(BaseModel):
+    """Struttura di custom_nodes.yaml."""
+
+    nodes: list[CustomNode]
+
+
 def _load(path: Path, model: type[BaseModel]) -> BaseModel:
     """Legge un file YAML e lo valida con model, con errori che nominano file e campo."""
     try:
@@ -105,3 +120,8 @@ def load_config(path: Path) -> Config:
 def load_models(path: Path) -> list[ModelEntry]:
     """Carica l'elenco dei modelli da models.yaml."""
     return _load(path, _ModelsFile).models
+
+
+def load_custom_nodes(path: Path) -> list[CustomNode]:
+    """Carica l'elenco dei nodi custom di ComfyUI da custom_nodes.yaml."""
+    return _load(path, _CustomNodesFile).nodes

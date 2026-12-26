@@ -208,7 +208,7 @@
     }
   },
   "face_detector": {
-    "class_type": "UltralyticsDetectorProvider",
+    "class_type": "ONNXDetectorProvider",
     "inputs": {
       "model_name": "{{detect_file}}"
     }

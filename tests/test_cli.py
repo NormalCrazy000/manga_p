@@ -25,7 +25,7 @@ REPO = Path(__file__).resolve().parent.parent
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    """Cartella di lavoro con config.yaml e models.yaml minimi."""
+    """Cartella di lavoro con config.yaml, models.yaml e custom_nodes.yaml minimi."""
     (tmp_path / "config.yaml").write_text(
         f"comfyui:\n  path: {tmp_path}/ComfyUI\nmodels_dir: {tmp_path}/models\n"
     )
@@ -34,16 +34,17 @@ def project(tmp_path, monkeypatch):
         + "a" * 64
         + "', folder: checkpoints, file: base.safetensors}\n"
     )
+    (tmp_path / "custom_nodes.yaml").write_text("nodes: []\n")
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
 
 def test_doctor_exit_code(project, monkeypatch):
     """doctor esce con 0 se tutto è OK e con 1 se un controllo fallisce."""
-    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [doctor.Check("a", True, "ok")])
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, nodes, client: [doctor.Check("a", True, "ok")])
     assert runner.invoke(cli.app, ["doctor"]).exit_code == 0
     monkeypatch.setattr(
-        cli, "run_checks", lambda cfg, models, client: [doctor.Check("a", False, "no", "x")]
+        cli, "run_checks", lambda cfg, models, nodes, client: [doctor.Check("a", False, "no", "x")]
     )
     result = runner.invoke(cli.app, ["doctor"])
     assert result.exit_code == 1 and "ERRORE  a: no" in result.output
@@ -51,7 +52,7 @@ def test_doctor_exit_code(project, monkeypatch):
 
 def test_doctor_smoke_uses_first_checkpoint(project, monkeypatch):
     """--smoke usa il primo checkpoint di models.yaml e salva in build/smoke.png."""
-    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [])
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, nodes, client: [])
     called = {}
 
     def fake_smoke(url, ckpt, out, client):
@@ -67,7 +68,7 @@ def test_doctor_smoke_uses_first_checkpoint(project, monkeypatch):
 
 def test_doctor_smoke_failure(project, monkeypatch):
     """Uno smoke test fallito si stampa come ERRORE ed esce con 1."""
-    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [])
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, nodes, client: [])
 
     def fail(*args):
         raise RuntimeError("ComfyUI spenta")
@@ -79,7 +80,7 @@ def test_doctor_smoke_failure(project, monkeypatch):
 
 def test_doctor_smoke_without_checkpoint(project, monkeypatch):
     """Senza checkpoint in models.yaml lo smoke test è un ERRORE leggibile, non un traceback."""
-    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, client: [])
+    monkeypatch.setattr(cli, "run_checks", lambda cfg, models, nodes, client: [])
     (project / "models.yaml").write_text("models: []\n")
     result = runner.invoke(cli.app, ["doctor", "--smoke"])
     assert result.exit_code == 1 and "ERRORE  smoke test" in result.output

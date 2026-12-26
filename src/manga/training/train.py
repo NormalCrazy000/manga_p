@@ -1,6 +1,7 @@
-"""Addestramento della LoRA con kohya-ss sd-scripts, installato in un ambiente separato."""
+"""Addestramento della LoRA con kohya-ss sd-scripts, isolato in un container Docker."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -14,10 +15,18 @@ from manga.config import Config, ModelEntry
 from manga.models import model_path, sha256_file
 from manga.training.caption import dataset_images
 
-# Relativi alla radice del repo, da cui si lanciano i comandi.
-SD_SCRIPTS = Path("tools/sd-scripts")
+# Relativo alla radice del repo, da cui si lanciano i comandi.
 DEFAULTS = Path("assets/training/sdxl_character.toml")
+
+# Immagine con sd-scripts e le sue librerie; lo stesso nome è nello script che la costruisce.
+IMAGE = "manga-sd-scripts:0.13.1"
 SETUP = "bash scripts/setup_sd_scripts.sh"
+
+# Percorsi dentro il container.
+CHECKPOINTS = Path("/checkpoint")
+IMAGES = Path("/images")
+TRAINING = Path("/training")
+TOKENIZERS = Path("/opt/tokenizers")
 
 # Memoria della GPU che può essere già occupata: il desktop ne usa un po', un checkpoint SDXL di più.
 MAX_USED_VRAM = 3 * 1024**3
@@ -41,6 +50,60 @@ def check_vram(url: str, client: httpx.Client) -> None:
             f"curl -X POST {url}/free -H 'Content-Type: application/json' "
             """-d '{"unload_models": true, "free_memory": true}'"""
         )
+
+
+def _docker_run(*options: str) -> list[str]:
+    """Inizio di `docker run` con l'isolamento comune a controllo e addestramento; options: ciò che si aggiunge."""
+    return [
+        "docker", "run", "--rm", "--init", "--gpus", "all",
+        # Senza, un'immagine mancante verrebbe cercata su Docker Hub.
+        "--pull", "never",
+        "--network", "none",
+        # L'utente che lancia il comando: non è root, e i risultati sono suoi.
+        "--user", f"{os.getuid()}:{os.getgid()}",
+        "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+        "--read-only", "--tmpfs", "/tmp",
+        # I 64 MB predefiniti non bastano ai processi che caricano le immagini.
+        "--shm-size", "1g",
+        *options,
+        IMAGE,
+    ]  # fmt: skip
+
+
+def _mount(source: Path, inside: Path, *options: str) -> tuple[str, str]:
+    """Opzione che mostra al container un file o una cartella del computer; options: es. readonly."""
+    return "--mount", ",".join(["type=bind", f"src={source.resolve()}", f"dst={inside}", *options])
+
+
+def check_container() -> str:
+    """Versione di torch nel container; ValueError che dice cosa manca se Docker, l'immagine o la GPU non ci sono."""
+
+    def docker(*command: str) -> subprocess.CompletedProcess:
+        # Con un driver rotto la GPU può non rispondere mai.
+        return subprocess.run(command, capture_output=True, text=True, timeout=120)
+
+    try:
+        r = docker("docker", "version")
+        if r.returncode != 0:
+            raise ValueError(f"Docker non risponde, è avviato e il tuo utente può usarlo? {r.stderr.strip()}")
+        if docker("docker", "image", "inspect", IMAGE).returncode != 0:
+            raise ValueError(f"immagine {IMAGE} mancante: {SETUP}")
+        code = "import torch; print(torch.__version__, torch.cuda.is_available())"
+        # Il limite qui sopra ferma solo il client di Docker: questo, più breve, chiude anche il container.
+        r = docker(*_docker_run(), "timeout", "-k", "5", "100", "python", "-c", code)
+    except FileNotFoundError:
+        raise ValueError("Docker non installato") from None
+    except subprocess.TimeoutExpired:
+        raise ValueError("Docker bloccato, nessuna risposta in 120 s") from None
+    if r.returncode != 0:
+        raise ValueError(
+            f"il container con la GPU non parte, driver NVIDIA e NVIDIA Container Toolkit ci sono? {r.stderr.strip()}"
+        )
+    version, available = r.stdout.split()
+    if available != "True":
+        raise ValueError(f"torch {version} non vede la GPU nel container: controlla nvidia-smi")
+    return version
 
 
 def _project_of(lora: Path) -> str | None:
@@ -82,29 +145,29 @@ def _write_toml(path: Path, values: dict) -> None:
     path.write_text("".join(lines), encoding="utf-8")
 
 
-def _write_config(folder: Path, name: str, images: Path, checkpoint: Path, overrides: Path | None) -> Path:
-    """Scrive in folder la configurazione di sd-scripts: valori di base, poi quelli dell'utente, poi i percorsi."""
+def _write_config(folder: Path, name: str, checkpoint: str, overrides: Path | None) -> dict:
+    """Scrive in folder la configurazione di sd-scripts e la restituisce: valori di base, poi quelli dell'utente,
+    poi i percorsi, che sono quelli visti dal container. checkpoint: nome del file."""
     config = tomllib.loads(DEFAULTS.read_text(encoding="utf-8"))
     if overrides:
         for key, value in tomllib.loads(overrides.read_text(encoding="utf-8")).items():
             # Le sezioni servono solo a ordinare il file: sd-scripts le unisce in un solo livello.
             config |= value if isinstance(value, dict) else {key: value}
     folder.mkdir(parents=True, exist_ok=True)
-    dataset = folder / f"{name}_dataset.toml"
-    # Percorsi assoluti: sd-scripts gira nella sua cartella.
-    dataset.write_text(
-        f"[[datasets]]\n[[datasets.subsets]]\nimage_dir = {json.dumps(str(images.resolve()), ensure_ascii=False)}\n",
-        encoding="utf-8",
-    )
+    dataset, path = folder / f"{name}_dataset.toml", folder / f"{name}.toml"
+    for file in (dataset, path):
+        # Il container scrive in folder: un link lasciato lì porterebbe la scrittura su un file dell'utente.
+        file.unlink(missing_ok=True)
+    dataset.write_text(f'[[datasets]]\n[[datasets.subsets]]\nimage_dir = "{IMAGES}"\n', encoding="utf-8")
     config |= {
-        "pretrained_model_name_or_path": str(checkpoint.resolve()),
-        "dataset_config": str(dataset.resolve()),
-        "output_dir": str(folder.resolve()),
+        "pretrained_model_name_or_path": str(CHECKPOINTS / checkpoint),
+        "tokenizer_cache_dir": str(TOKENIZERS),
+        "dataset_config": str(TRAINING / dataset.name),
+        "output_dir": str(TRAINING),
         "output_name": name,
     }
-    path = folder / f"{name}.toml"
     _write_toml(path, config)
-    return path
+    return config
 
 
 def train(root: Path, sheet: Sheet, cfg: Config, checkpoint: ModelEntry, overrides: Path | None = None) -> Path:
@@ -112,9 +175,6 @@ def train(root: Path, sheet: Sheet, cfg: Config, checkpoint: ModelEntry, overrid
 
     overrides: TOML con i parametri di sd-scripts da cambiare rispetto a quelli di base.
     """
-    python = SD_SCRIPTS / ".venv/bin/python"
-    if not (SD_SCRIPTS / "sdxl_train_network.py").is_file() or not python.exists():
-        raise ValueError(f"sd-scripts non installato: {SETUP}")
     base = model_path(cfg, checkpoint)
     if not base.is_file():
         raise ValueError(f"{base} mancante: manga models download --only {checkpoint.name}")
@@ -122,14 +182,23 @@ def train(root: Path, sheet: Sheet, cfg: Config, checkpoint: ModelEntry, overrid
     if any(not i.with_suffix(".txt").is_file() for i in images):
         # Anche dopo aver cambiato le scelte: le immagini nuove non hanno ancora la didascalia.
         raise ValueError(f"didascalie mancanti: manga lora caption {root.name} {sheet.data.id}")
+    # Se il container non c'è ci si ferma: eseguire sd-scripts senza isolamento non è un ripiego.
+    check_container()
 
     name = f"{sheet.data.id}_v{latest_version(cfg.models_dir, sheet.data.id) + 1}"
     folder = root / "build" / sheet.element / "training"
-    config = _write_config(folder, name, images[0].parent, base, overrides)
-    # absolute e non resolve: il python di un venv è un link, e seguirlo farebbe uscire dal venv.
-    command = [str(python.absolute()), "sdxl_train_network.py", "--config_file", str(config.resolve())]
-    result = subprocess.run(command, cwd=SD_SCRIPTS)
+    config = _write_config(folder, name, base.name, overrides)
+    command = _docker_run(
+        *_mount(base, CHECKPOINTS / base.name, "readonly"),
+        *_mount(images[0].parent, IMAGES, "readonly"),
+        *_mount(folder, TRAINING),
+    )
+    command += ["python", "sdxl_train_network.py", "--config_file", str(TRAINING / f"{name}.toml")]
+    result = subprocess.run(command)
     trained = folder / f"{name}.safetensors"
+    if trained.is_symlink():
+        # Seguirlo farebbe leggere un file fuori dalla cartella del container.
+        raise ValueError(f"{trained} è un link e non un file: non viene usato")
     if result.returncode != 0 or not trained.is_file():
         raise ValueError("addestramento fallito: il motivo è nei messaggi di sd-scripts qui sopra")
 
@@ -142,7 +211,7 @@ def train(root: Path, sheet: Sheet, cfg: Config, checkpoint: ModelEntry, overrid
         "project": root.name,
         "checkpoint": checkpoint.name,
         "images": [i.name for i in images],
-        "config": tomllib.loads(config.read_text(encoding="utf-8")),
+        "config": config,
     }
     lora.with_suffix(".json").write_text(json.dumps(info, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     # models_dir può essere su un altro disco: una copia interrotta non deve sembrare una versione.

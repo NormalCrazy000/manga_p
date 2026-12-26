@@ -287,9 +287,6 @@ def _guides(
             raise ValueError(f"nessun modello {folder} in models.yaml")
         values[f"{folder}_file"] = entry.file
         hashes[f"{folder}/{entry.name}"] = entry.sha256
-    if request.face_detail:
-        # Il nodo distingue così i rilevatori di riquadri da quelli di sagome.
-        values["detect_file"] = f"bbox/{values['detect_file']}"
     for field, path in images.items():
         if not path.is_file():
             raise ValueError(f"immagine {path} mancante")

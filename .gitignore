@@ -7,9 +7,6 @@ __pycache__/
 # Output generati (anche quelli dei progetti in projects/<nome>/build/)
 build/
 
-# Strumenti esterni (es. sd-scripts per l'addestramento LoRA)
-tools/
-
 # Modelli: scaricati in models/ (models_dir di config.yaml), mai versionati
 /models/
 *.safetensors
