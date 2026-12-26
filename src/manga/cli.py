@@ -20,10 +20,12 @@ from manga.compose.page import compose_page, upscale
 from manga.config import ConfigError, load_config, load_models
 from manga.doctor import format_check, run_checks, smoke
 from manga.generate import MAX_SEED, GenRequest, Lora, generate
+from manga.lettering.balloons import letter_page
+from manga.lettering.detect import Detector, load_detector
 from manga.models import download_models, write_extra_model_paths
 from manga.panels.render import panel_requests, panels_to_render
 from manga.poses import extract_pose
-from manga.project import ProjectError, load_project, load_yaml, new_project
+from manga.project import MangaProject, ProjectError, load_project, load_yaml, new_project
 from manga.review.autoreview import prepare, write_review
 from manga.review.server import ReviewServer
 from manga.review.variants import find_element, list_elements
@@ -52,6 +54,7 @@ MODELS = Path("models.yaml")
 PROJECTS = Path("projects")
 LAYOUTS = Path("assets/layouts")
 POSES = Path("assets/poses")
+FONTS = Path("assets/fonts")
 
 
 def _load():
@@ -448,21 +451,56 @@ def autoreview_write(
     typer.echo(f"salvata       {elemento}: scartate {discarded} di {total}")
 
 
-@app.command()
-def compose(
-    nome: str = _PROGETTO, pagina: str = typer.Argument(help="Nome della pagina in pages/, es. p001.")
-) -> None:
-    """Compone la pagina senza testo dalle vignette scelte: ritaglio, retini e bordi, alla risoluzione di stampa."""
-    root = _project_dir(nome)
+_PAGINA = typer.Argument(help="Nome della pagina in pages/, es. p001.")
+
+
+def _compose(project: MangaProject, pagina: str) -> None:
+    """Compone la pagina senza testo e dice dov'è."""
     cfg, models = _load()
     client = ComfyClient(cfg.comfyui.url)
+    path = compose_page(
+        project, pagina, lambda source: upscale(source, project.root / "build/upscale", models, client)
+    )
+    typer.echo(f"composta      {path}")
+
+
+def _letter(project: MangaProject, pagina: str, detector: Detector) -> None:
+    """Aggiunge i balloon alla pagina composta, dice dov'è e stampa gli avvisi."""
+    path, warnings = letter_page(project, pagina, detector, FONTS)
+    for warning in warnings:
+        typer.echo(f"AVVISO  {warning}", err=True)
+    typer.echo(f"con testo     {path}")
+
+
+@app.command()
+def compose(nome: str = _PROGETTO, pagina: str = _PAGINA) -> None:
+    """Compone la pagina senza testo dalle vignette scelte: ritaglio, retini e bordi, alla risoluzione di stampa."""
     try:
-        path = compose_page(
-            load_project(root, LAYOUTS),
-            pagina,
-            lambda source: upscale(source, root / "build/upscale", models, client),
-        )
+        _compose(load_project(_project_dir(nome), LAYOUTS), pagina)
     except (ValueError, ProjectError, ComfyError) as e:
         typer.echo(f"ERRORE  {e}", err=True)
         raise typer.Exit(1)
-    typer.echo(f"composta      {path}")
+
+
+@app.command()
+def letter(nome: str = _PROGETTO, pagina: str = _PAGINA) -> None:
+    """Aggiunge i balloon con i dialoghi alla pagina già composta."""
+    try:
+        _letter(load_project(_project_dir(nome), LAYOUTS), pagina, load_detector(*_load()))
+    except (ValueError, ProjectError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
+
+
+@app.command()
+def page(nome: str = _PROGETTO, pagina: str = _PAGINA) -> None:
+    """Pagina finale dalle vignette scelte: compose e poi letter."""
+    try:
+        project = load_project(_project_dir(nome), LAYOUTS)
+        # Prima di comporre: se manca il modello lo si scopre senza aspettare l'ingrandimento.
+        detector = load_detector(*_load())
+        _compose(project, pagina)
+        _letter(project, pagina, detector)
+    except (ValueError, ProjectError, ComfyError) as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)

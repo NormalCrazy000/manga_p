@@ -477,3 +477,46 @@ def test_compose(storyboard, monkeypatch):
     result = runner.invoke(cli.app, ["compose", "storia", "p001"])
     assert result.exit_code == 0, result.output
     assert "projects/storia/build/pages/p001_art.png" in result.output
+
+
+# --- balloon -----------------------------------------------------------------------
+
+
+def test_letter_and_page(storyboard, monkeypatch):
+    """letter aggiunge i balloon alla pagina composta; page fa prima anche la composizione."""
+    monkeypatch.setattr(cli, "FONTS", REPO / "assets/fonts")
+    monkeypatch.setattr(cli, "load_detector", lambda cfg, models: lambda image: [])
+    monkeypatch.setattr(cli, "upscale", lambda source, folder, models, client: source)
+    for cell in (1, 2, 3):
+        folder = storyboard / f"build/panels/p001/{cell}"
+        write_variant(folder, "v", 1)
+        Image.new("L", (64, 64), 0).save(folder / "v.png")
+        runner.invoke(cli.app, ["select", "storia", f"panels/p001/{cell}", "1"])
+
+    result = runner.invoke(cli.app, ["letter", "storia", "p001"])
+    assert result.exit_code == 1 and "ERRORE" in result.output and "manga compose" in result.output
+
+    result = runner.invoke(cli.app, ["page", "storia", "p001"])
+    assert result.exit_code == 0, result.output
+    assert (storyboard / "build/pages/p001_art.png").exists()
+    final = storyboard / "build/pages/p001.png"
+    final.unlink()
+    result = runner.invoke(cli.app, ["letter", "storia", "p001"])
+    assert result.exit_code == 0 and "projects/storia/build/pages/p001.png" in result.output
+    assert final.exists()
+
+
+def test_letter_warnings(storyboard, monkeypatch):
+    """Un avviso si stampa senza far fallire il comando."""
+    monkeypatch.setattr(cli, "load_detector", lambda cfg, models: None)
+    monkeypatch.setattr(cli, "letter_page", lambda *args: (Path("p001.png"), ["battuta 1 non entra"]))
+    result = runner.invoke(cli.app, ["letter", "storia", "p001"])
+    assert result.exit_code == 0 and "AVVISO  battuta 1 non entra" in result.output
+
+
+def test_page_checks_detector_first(storyboard, monkeypatch):
+    """Se manca il modello dei volti, page si ferma prima dell'ingrandimento, che è lungo."""
+    composed = []
+    monkeypatch.setattr(cli, "compose_page", lambda *args: composed.append(args))
+    result = runner.invoke(cli.app, ["page", "storia", "p001"])
+    assert result.exit_code == 1 and "detect" in result.output and composed == []

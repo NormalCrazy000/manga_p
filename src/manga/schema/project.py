@@ -38,9 +38,10 @@ class PageFormat(SchemaModel):
 class Fonts(SchemaModel):
     """File di font (in assets/fonts/) per ogni tipo di battuta."""
 
-    speech: str = "animeace2_reg.ttf"
-    thought: str = "animeace2_ital.ttf"
-    shout: str = "animeace2_bld.ttf"
+    # Comic Neue e non Anime Ace: la licenza di Anime Ace vieta di distribuirlo con il repo.
+    speech: str = "ComicNeue-Regular.ttf"
+    thought: str = "ComicNeue-Italic.ttf"
+    shout: str = "ComicNeue-Bold.ttf"
     narration: str = "ComicNeue-Regular.ttf"
 
 

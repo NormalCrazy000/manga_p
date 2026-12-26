@@ -40,7 +40,7 @@ le regole degli id: minuscole, cifre, `-` e `_`);
 | `checkpoint` | `noobai-xl-1.1` | nome del checkpoint in `models.yaml` |
 | `variants` | `4` | varianti generate per ogni vignetta (almeno 1) |
 | `auto_review` | `false` | `true`: le skill fanno scartare a Claude le varianti con errori evidenti, in vignette e dataset |
-| `fonts.speech`, `.thought`, `.shout`, `.narration` | Anime Ace / Comic Neue | file di font in `assets/fonts/` per tipo di battuta |
+| `fonts.speech`, `.thought`, `.shout`, `.narration` | `ComicNeue-Regular.ttf`, `-Italic`, `-Bold`, `-Regular` | file di font in `assets/fonts/` per tipo di battuta |
 
 ```yaml
 title: Il club di kendo
@@ -142,7 +142,7 @@ Vignetta:
 | `seed` | derivato | intero ≥ 0; è quello della prima variante, le altre usano i successivi; se manca si ricava da progetto, pagina e vignetta |
 | `focus` | `[0.5, 0.5]` | punto dell'immagine (x da sinistra, y dall'alto, da 0 a 1) da tenere al centro nel ritaglio |
 | `screentone` | `true` | `false`: la vignetta conserva i suoi grigi, senza retini |
-| `dialogues` | `[]` | battute (vedi sotto) |
+| `dialogues` | `[]` | battute, nell'ordine in cui si leggono (vedi sotto) |
 
 Personaggio nella vignetta:
 
@@ -152,7 +152,7 @@ Personaggio nella vignetta:
 | `outfit` | — | **obbligatorio se la scheda ha outfit**, vietato se non ne ha |
 | `expression` | nessuna | es. `smile`, `surprised` |
 | `pose` | nessuna | nome di una posa della libreria (`assets/poses/`, es. `camminata`) o testo libero |
-| `position` | `center` | `left`, `center`, `right`: ordine dei personaggi da sinistra; con uno solo, conta se `pose` è della libreria e la cella non è verticale |
+| `position` | `center` | `left`, `center`, `right`: ordine dei personaggi da sinistra, usato anche per trovare il volto di chi parla; con uno solo, conta se `pose` è della libreria e la cella non è verticale |
 
 Battuta:
 
@@ -161,7 +161,7 @@ Battuta:
 | `speaker` | — | id di un personaggio del progetto (anche fuori campo); obbligatorio tranne per `narration` |
 | `type` | `speech` | `speech`, `thought`, `shout`, `narration` |
 | `text` | obbligatorio | testo della battuta; tra virgolette se contiene caratteri speciali YAML (`:` o ` #` ovunque, `,` in una riga `{...}`) |
-| `anchor` | automatico | `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right` |
+| `anchor` | automatico | posto del balloon nella cella, anche sopra un volto: `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right` |
 
 ```yaml
 layout: grande+2-piccole

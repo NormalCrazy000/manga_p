@@ -15,7 +15,7 @@ title: Nuovo manga
 # variants: 4                # varianti generate per ogni vignetta
 # auto_review: false         # true: Claude scarta le varianti con errori evidenti
 # fonts:                     # file in assets/fonts/
-#   speech: animeace2_reg.ttf
-#   thought: animeace2_ital.ttf
-#   shout: animeace2_bld.ttf
+#   speech: ComicNeue-Regular.ttf
+#   thought: ComicNeue-Italic.ttf
+#   shout: ComicNeue-Bold.ttf
 #   narration: ComicNeue-Regular.ttf

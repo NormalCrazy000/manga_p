@@ -43,20 +43,41 @@ def upscale(source: Path, folder: Path, models: list[ModelEntry], client: ComfyC
     return path
 
 
-def cover(image: Image.Image, size: tuple[int, int], focus: tuple[float, float]) -> Image.Image:
-    """Riempie size con l'immagine, tagliando ciò che avanza; focus (da 0 a 1) è il punto da tenere al centro."""
-    scale = max(size[0] / image.width, size[1] / image.height)
+def crop_box(
+    image: tuple[int, int], size: tuple[int, int], focus: tuple[float, float]
+) -> tuple[float, float, float, float]:
+    """Parte di un'immagine (dimensioni) che riempie size: sinistra, alto, destra, basso, nei suoi pixel."""
+    scale = max(size[0] / image[0], size[1] / image[1])
     box = []
-    for full, target, center in zip(image.size, size, focus):
+    for full, target, center in zip(image, size, focus):
         kept = min(target / scale, full)
         # Vicino ai bordi il punto non può stare al centro: il ritaglio non esce dall'immagine.
         box.append((min(max(center * full - kept / 2, 0), full - kept), kept))
     (x, width), (y, height) = box
-    return image.resize(size, Image.Resampling.LANCZOS, box=(x, y, x + width, y + height))
+    return x, y, x + width, y + height
 
 
-def _chosen_images(project: MangaProject, page_name: str) -> dict[int, Path]:
+def cover(image: Image.Image, size: tuple[int, int], focus: tuple[float, float]) -> Image.Image:
+    """Riempie size con l'immagine, tagliando ciò che avanza; focus (da 0 a 1) è il punto da tenere al centro."""
+    return image.resize(size, Image.Resampling.LANCZOS, box=crop_box(image.size, size, focus))
+
+
+def cell_points(project: MangaProject, page_name: str, cell: int) -> list[tuple[int, int]]:
+    """Vertici di una cella in pixel della pagina, nel verso di lettura del progetto."""
+    settings = project.project
+    width, height = settings.page.size_px()
+    layout = project.layouts[project.pages[page_name].layout].with_margin(settings.page)
+    points = [(round(x * width), round(y * height)) for x, y in layout.cells[cell - 1].polygon]
+    if settings.reading_direction == "ltr":
+        # I template sono scritti per la lettura giapponese: si specchiano le celle, non i disegni.
+        points = [(width - x, y) for x, y in points]
+    return points
+
+
+def chosen_images(project: MangaProject, page_name: str) -> dict[int, Path]:
     """Immagine scelta di ogni vignetta della pagina: cella → file."""
+    if page_name not in project.pages:
+        raise ValueError(f"pagina {page_name} inesistente in {project.root / 'pages'}")
     selections = load_selections(project.root)
     ids = {p.cell: f"panels/{page_name}/{p.cell}" for p in project.pages[page_name].panels}
     chosen = {cell: selections.get(id_, Entry()).chosen for cell, id_ in ids.items()}
@@ -74,19 +95,12 @@ def _chosen_images(project: MangaProject, page_name: str) -> dict[int, Path]:
 
 def compose_page(project: MangaProject, page_name: str, enlarge: Callable[[Path], Path]) -> Path:
     """Compone la pagina in build/pages/<pagina>_art.png; enlarge ingrandisce un'immagine e ne dà il nuovo file."""
-    if page_name not in project.pages:
-        raise ValueError(f"pagina {page_name} inesistente in {project.root / 'pages'}")
+    images = chosen_images(project, page_name)
     page, settings = project.pages[page_name], project.project
-    images = _chosen_images(project, page_name)
-    width, height = settings.page.size_px()
     border = round(settings.page.border_mm / _MM_PER_INCH * settings.page.dpi)
-    cells = project.layouts[page.layout].with_margin(settings.page).cells
-    sheet = Image.new("L", (width, height), 255)
+    sheet = Image.new("L", settings.page.size_px(), 255)
     for panel in page.panels:
-        points = [(round(x * width), round(y * height)) for x, y in cells[panel.cell - 1].polygon]
-        if settings.reading_direction == "ltr":
-            # I template sono scritti per la lettura giapponese: si specchiano le celle, non i disegni.
-            points = [(width - x, y) for x, y in points]
+        points = cell_points(project, page_name, panel.cell)
         left, top = min(x for x, _ in points), min(y for _, y in points)
         size = (max(x for x, _ in points) - left, max(y for _, y in points) - top)
         points = [(x - left, y - top) for x, y in points]
