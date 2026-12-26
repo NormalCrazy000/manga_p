@@ -147,6 +147,36 @@ def test_validate_prints_errors(repo_dir):
     assert result.exit_code == 1 and "ERRORE" in result.output and "title" in result.output
 
 
+# --- skill testo-a-yaml -------------------------------------------------------------
+
+TEXT_TO_YAML = REPO / "tests/fixtures/testo-a-yaml"
+
+
+def test_text_to_yaml_example_is_valid(repo_dir):
+    """Lo YAML atteso dai testi di esempio, aggiunto al progetto di esempio, supera `manga validate`."""
+    root = repo_dir / "projects/esempio"
+    shutil.copytree(REPO / "projects/esempio", root, ignore=shutil.ignore_patterns("build", "selections.yaml"))
+    expected = TEXT_TO_YAML / "atteso"
+    for f in expected.rglob("*.yaml"):
+        target = root / f.relative_to(expected)
+        # La skill riusa le schede e le pagine esistenti, non le sostituisce.
+        assert not target.exists()
+        shutil.copy(f, target)
+    result = runner.invoke(cli.app, ["validate", "esempio"])
+    assert result.exit_code == 0, result.output
+    # Uno in più di personaggi, luoghi e pagine; lo shinai è quello già definito.
+    assert "3 personaggi, 1 oggetti, 2 luoghi, 3 pagine" in result.output
+
+
+def test_text_to_yaml_skill_shows_the_tested_example():
+    """Gli esempi nella skill sono i file della fixture: così restano validi quando cambia lo schema."""
+    skill = (REPO / ".claude/skills/testo-a-yaml/SKILL.md").read_text()
+    files = [f for f in TEXT_TO_YAML.rglob("*") if f.is_file()]
+    assert files
+    for f in files:
+        assert f.read_text() in skill, f.name
+
+
 # --- manga gen ---------------------------------------------------------------------
 
 
