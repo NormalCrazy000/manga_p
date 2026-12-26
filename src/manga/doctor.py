@@ -1,4 +1,4 @@
-"""Controlli di `manga doctor`: driver NVIDIA, CUDA, ComfyUI, nodi custom, modelli e smoke test."""
+"""Controlli di `manga doctor`: driver NVIDIA, CUDA, ComfyUI, nodi custom, modelli, sd-scripts e smoke test."""
 
 import subprocess
 import time
@@ -7,19 +7,9 @@ from pathlib import Path
 
 import httpx
 
-from manga.config import Config, ModelEntry
+from manga.config import Config, CustomNode, ModelEntry
 from manga.models import model_path, sha256_file
-from manga.training.train import SD_SCRIPTS, SETUP
-
-# Nodi custom richiesti, per nome della cartella in ComfyUI/custom_nodes.
-CUSTOM_NODES = [
-    "ComfyUI-Manager",
-    "ComfyUI_IPAdapter_plus",
-    "comfyui_controlnet_aux",
-    "ComfyUI-Impact-Pack",
-    # Contiene UltralyticsDetectorProvider, che carica i rilevatori YOLO per FaceDetailer.
-    "ComfyUI-Impact-Subpack",
-]
+from manga.training.train import check_container
 
 # La pipeline è dimensionata per 16 GB (es. i parametri di addestramento LoRA del punto 6).
 # Le schede da 16 GB riportano un po' meno di 16384 MiB (la 4080 SUPER 16376): la soglia lascia margine.
@@ -104,13 +94,12 @@ def check_torch_cuda(python: Path) -> Check:
     return Check(name, True, f"torch {version}")
 
 
-def check_sd_scripts(path: Path = SD_SCRIPTS) -> Check:
-    """sd-scripts, che addestra le LoRA, è installato e il suo torch vede CUDA."""
-    if not (path / "sdxl_train_network.py").is_file():
-        return Check("sd-scripts", False, f"non installato in {path}", f"`{SETUP}`")
-    c = check_torch_cuda(path / ".venv/bin/python")
-    # Il suggerimento di check_torch_cuda riguarda l'ambiente di ComfyUI.
-    return Check("sd-scripts", c.ok, c.message, "" if c.ok else f"controlla nvidia-smi, poi rilancia `{SETUP}`")
+def check_sd_scripts() -> Check:
+    """Il container di sd-scripts, che addestra le LoRA, parte e vede la GPU."""
+    try:
+        return Check("sd-scripts (container)", True, f"torch {check_container()}")
+    except ValueError as e:
+        return Check("sd-scripts (container)", False, str(e), "vedi «sd-scripts» nel README")
 
 
 def check_comfyui(url: str, client: httpx.Client) -> Check:
@@ -129,19 +118,27 @@ def check_comfyui(url: str, client: httpx.Client) -> Check:
     return Check("ComfyUI", True, f"{url}, versione {version}")
 
 
-def check_custom_nodes(comfy_path: Path) -> list[Check]:
-    """Ogni nodo custom richiesto ha la sua cartella in custom_nodes."""
+def check_custom_nodes(comfy_path: Path, nodes: list[CustomNode]) -> list[Check]:
+    """Ogni nodo custom richiesto è installato e al commit bloccato; avvisa soltanto, senza modificarlo."""
     checks = []
-    for node in CUSTOM_NODES:
-        ok = (comfy_path / "custom_nodes" / node).is_dir()
-        checks.append(
-            Check(
-                f"nodo {node}",
-                ok,
-                "installato" if ok else "mancante",
-                "" if ok else "installalo da ComfyUI-Manager e riavvia ComfyUI",
-            )
-        )
+    for node in nodes:
+        name, folder = f"nodo {node.name}", comfy_path / "custom_nodes" / node.name
+        clone = f"`git clone {node.url} {folder} && git -C {folder} checkout {node.commit}`, poi riavvia ComfyUI"
+        if not folder.is_dir():
+            checks.append(Check(name, False, "mancante", clone))
+            continue
+        # Senza un suo .git, git risponderebbe con il commit di ComfyUI, che contiene la cartella.
+        if not (folder / ".git").exists():
+            checks.append(Check(name, False, "installato senza git, versione sconosciuta", f"sposta la cartella fuori da custom_nodes, poi {clone}"))
+            continue
+        r = subprocess.run(["git", "-C", str(folder), "rev-parse", "HEAD"], capture_output=True, text=True)
+        commit = r.stdout.strip()
+        if commit == node.commit:
+            checks.append(Check(name, True, f"commit {commit[:7]}"))
+        else:
+            hint = f"`git -C {folder} fetch && git -C {folder} checkout {node.commit}`, poi riavvia ComfyUI"
+            message = f"commit {commit[:7] or 'illeggibile'} diverso da custom_nodes.yaml ({node.commit[:7]})"
+            checks.append(Check(name, False, message, hint))
     return checks
 
 
@@ -160,14 +157,16 @@ def check_models(cfg: Config, models: list[ModelEntry]) -> list[Check]:
     return checks
 
 
-def run_checks(cfg: Config, models: list[ModelEntry], client: httpx.Client) -> list[Check]:
+def run_checks(
+    cfg: Config, models: list[ModelEntry], nodes: list[CustomNode], client: httpx.Client
+) -> list[Check]:
     """Esegue tutti i controlli nell'ordine in cui conviene correggerli."""
     return [
         check_kernel_module(),
         *check_gpu(),
         check_torch_cuda(cfg.comfyui.python),
         check_comfyui(cfg.comfyui.url, client),
-        *check_custom_nodes(cfg.comfyui.path),
+        *check_custom_nodes(cfg.comfyui.path, nodes),
         *check_models(cfg, models),
         check_sd_scripts(),
     ]

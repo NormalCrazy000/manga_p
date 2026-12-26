@@ -17,7 +17,7 @@ from manga.characters.sheet import (
 )
 from manga.comfy.client import ComfyClient, ComfyError
 from manga.compose.page import compose_page, upscale
-from manga.config import ConfigError, load_config, load_models
+from manga.config import ConfigError, load_config, load_custom_nodes, load_models
 from manga.doctor import format_check, run_checks, smoke
 from manga.export import FORMATS, export_chapter, select_pages, stale_pages
 from manga.generate import MAX_SEED, GenRequest, Lora, generate
@@ -49,9 +49,10 @@ app.add_typer(pose_app, name="pose")
 autoreview_app = typer.Typer(no_args_is_help=True, help="Controllo delle varianti da parte di Claude Code.")
 app.add_typer(autoreview_app, name="autoreview")
 
-# config.yaml, models.yaml, projects/ e assets/ stanno alla radice del repo: i comandi si lanciano da lì.
+# config.yaml, models.yaml, custom_nodes.yaml, projects/ e assets/ stanno alla radice del repo: i comandi si lanciano da lì.
 CONFIG = Path("config.yaml")
 MODELS = Path("models.yaml")
+CUSTOM_NODES = Path("custom_nodes.yaml")
 PROJECTS = Path("projects")
 LAYOUTS = Path("assets/layouts")
 POSES = Path("assets/poses")
@@ -75,8 +76,13 @@ def doctor_cmd(
 ) -> None:
     """Verifica driver NVIDIA, CUDA, ComfyUI, nodi custom, modelli e sd-scripts."""
     cfg, models = _load()
+    try:
+        nodes = load_custom_nodes(CUSTOM_NODES)
+    except ConfigError as e:
+        typer.echo(f"ERRORE  {e}", err=True)
+        raise typer.Exit(1)
     client = httpx.Client()
-    checks = run_checks(cfg, models, client)
+    checks = run_checks(cfg, models, nodes, client)
     for c in checks:
         typer.echo(format_check(c))
     failed = any(not c.ok for c in checks)

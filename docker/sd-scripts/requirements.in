@@ -1,0 +1,26 @@
+# Librerie di sd-scripts v0.13.1: il suo requirements.txt per SDXL, più PyTorch. Dopo una modifica rigenera
+# requirements.lock con il comando scritto in testa a quel file.
+torch==2.8.0
+torchvision==0.23.0
+accelerate==1.15.0
+transformers==5.17.0
+diffusers[torch]==0.40.0
+ftfy==6.3.1
+# Al posto di opencv-python: stesso modulo cv2, senza le librerie grafiche di sistema.
+opencv-python-headless==4.10.0.84
+einops==0.7.0
+bitsandbytes
+lion-pytorch==0.2.3
+schedulefree==1.4.1
+pytorch-optimizer==3.10.0
+prodigy-plus-schedule-free==1.9.2
+prodigyopt==1.1.2
+tensorboard
+safetensors==0.8.0
+toml==0.10.2
+voluptuous==0.15.2
+huggingface-hub==1.32.0
+imagesize==1.4.1
+numpy
+rich==14.1.0
+sentencepiece==0.2.1

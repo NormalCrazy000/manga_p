@@ -102,7 +102,7 @@ def test_extra_model_paths_new_file(cfg):
     assert data["manga"]["base_path"] == str(cfg.models_dir)
     assert data["manga"]["checkpoints"] == "checkpoints"
     assert data["manga"]["upscale_models"] == "upscale"
-    assert data["manga"]["ultralytics_bbox"] == "detect"
+    assert data["manga"]["onnx"] == "detect"
 
 
 def test_extra_model_paths_keeps_other_sections(cfg):

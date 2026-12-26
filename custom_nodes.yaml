@@ -1,0 +1,21 @@
+# Nodi custom di ComfyUI richiesti, bloccati a un commit: sono codice che gira con i permessi dell'utente.
+# `manga doctor` avvisa se quelli installati sono diversi. name è la cartella in ComfyUI/custom_nodes.
+# Per aggiornarne uno: guarda le modifiche, cambia qui il commit, poi installalo e prova una vignetta.
+
+nodes:
+  - name: ComfyUI-Manager
+    url: https://github.com/Comfy-Org/ComfyUI-Manager
+    commit: 97421c49658aaa8cf6e64736a8cb21697db3f866
+
+  - name: ComfyUI_IPAdapter_plus
+    url: https://github.com/cubiq/ComfyUI_IPAdapter_plus
+    commit: a0f451a5113cf9becb0847b92884cb10cbdec0ef
+
+  - name: comfyui_controlnet_aux
+    url: https://github.com/Fannovel16/comfyui_controlnet_aux
+    commit: 31f5a0558a8453ba1305d5fc10b4f75ed8f82b7c
+
+  # 9.6.1. Dalla 9.3 ONNXDetectorProvider legge i rilevatori YOLO: prima serviva anche ComfyUI-Impact-Subpack.
+  - name: ComfyUI-Impact-Pack
+    url: https://github.com/ltdrdata/ComfyUI-Impact-Pack
+    commit: 483697e04e8656925994c08257c0d5cbe4fd59cf

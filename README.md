@@ -37,17 +37,7 @@ uv pip install --python .venv/bin/python torch torchvision torchaudio \
   --index-url https://download.pytorch.org/whl/cu130
 ```
 
-Se ComfyUI-Manager non è ancora installato:
-
-```bash
-git clone https://github.com/Comfy-Org/ComfyUI-Manager ~/Documents/ComfyUI/custom_nodes/ComfyUI-Manager
-```
-
-Da ComfyUI-Manager installa i nodi custom `ComfyUI_IPAdapter_plus`,
-`comfyui_controlnet_aux`, `ComfyUI-Impact-Pack` e `ComfyUI-Impact-Subpack` (quest'ultimo
-contiene il caricatore dei rilevatori YOLO usati da FaceDetailer), poi riavvia ComfyUI.
-Il Subpack carica i file `.pt` solo se elencati nella sua whitelist: aggiungi
-`anime-face-yolov8s-v1.4.pt` come indicato nel README del Subpack. Per avviare ComfyUI:
+Per avviare ComfyUI:
 
 ```bash
 cd ~/Documents/ComfyUI && .venv/bin/python main.py
@@ -62,7 +52,7 @@ uv sync
 ```
 
 Percorso e URL di ComfyUI e la cartella dei modelli stanno in `config.yaml`.
-I comandi si lanciano dalla radice del repo, dove si trovano `config.yaml` e `models.yaml`.
+I comandi si lanciano dalla radice del repo, dove si trovano `config.yaml`, `models.yaml` e `custom_nodes.yaml`.
 
 ### 4. Modelli
 
@@ -81,12 +71,18 @@ ComfyUI vede i modelli: riavviala dopo il primo download.
 
 ### 5. sd-scripts (per addestrare le LoRA)
 
+L'addestramento gira in un container Docker, isolato dal resto del computer. Servono
+[Docker](https://docs.docker.com/engine/install/ubuntu/), utilizzabile senza `sudo`, e il
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), che dà
+la GPU ai container. Dopo averli installati:
+
 ```bash
+sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
 bash scripts/setup_sd_scripts.sh
 ```
 
-Installa [kohya-ss sd-scripts](https://github.com/kohya-ss/sd-scripts), a una versione bloccata, in `tools/sd-scripts`
-(ignorata da git) con un ambiente Python suo. Serve solo ai comandi `manga lora train`; scarica alcuni GB.
+Lo script costruisce l'immagine `manga-sd-scripts` con [kohya-ss sd-scripts](https://github.com/kohya-ss/sd-scripts): scarica
+alcuni GB e ne occupa circa 12. Serve solo a `manga lora train`. Va rilanciato quando cambia `docker/sd-scripts/`.
 
 ### 6. Verifica
 
@@ -95,7 +91,8 @@ uv run manga doctor
 ```
 
 Controlla modulo kernel `nvidia`, `nvidia-smi`, VRAM, torch CUDA nell'ambiente di
-ComfyUI, ComfyUI raggiungibile, nodi custom, modelli (presenza e sha256) e sd-scripts. Ogni controllo
+ComfyUI, ComfyUI raggiungibile, nodi custom (presenza e commit), modelli (presenza e sha256), Docker e la GPU nel container
+di sd-scripts. Ogni controllo
 stampa `OK` o `ERRORE` con un suggerimento; esce con codice 1 se qualcosa non va.
 Non corregge nulla da solo.
 
@@ -105,6 +102,43 @@ uv run manga doctor --smoke
 
 Fa anche una generazione di prova 1024×1024 col checkpoint base (ComfyUI deve essere
 avviata), la salva in `build/smoke.png` e stampa il tempo impiegato.
+
+### 7. Nodi custom di ComfyUI
+
+I nodi richiesti, ComfyUI-Manager compreso, sono in `custom_nodes.yaml`, ciascuno bloccato a un commit. Per ogni nodo mancante
+o diverso `manga doctor` stampa il comando che lo porta a quel commit, senza toccare nulla: lancia quei comandi. Non installarli
+da ComfyUI-Manager, che prende l'ultima versione. Quando `doctor` dà `OK` a tutti i nodi, installa le loro librerie e
+`onnxruntime`, con cui FaceDetailer cerca i volti, poi riavvia ComfyUI:
+
+```bash
+cd ~/Documents/ComfyUI
+# ComfyUI_IPAdapter_plus non ha librerie sue.
+uv pip install --python .venv/bin/python onnxruntime \
+  -r custom_nodes/ComfyUI-Manager/requirements.txt \
+  -r custom_nodes/comfyui_controlnet_aux/requirements.txt \
+  -r custom_nodes/ComfyUI-Impact-Pack/requirements.txt
+```
+
+### Sicurezza
+
+Modelli e librerie si scaricano da Internet e girano sul tuo computer. Cosa è protetto:
+
+- **Addestramento**: il container non ha rete né privilegi e non è root. Vede solo il checkpoint, le immagini scelte e le loro
+  didascalie, in sola lettura, e scrive solo in `build/<elemento>/training/` del progetto. Se Docker o la GPU nel container
+  mancano, `manga lora train` si ferma: non addestra mai senza isolamento.
+- **Versioni**: immagine di base, sd-scripts, tutte le sue librerie e i tokenizer sono bloccati con digest, commit o hash; i
+  modelli di `models.yaml` con lo sha256.
+- **Formati**: i file di `models.yaml` sono `.safetensors`, `.onnx` e un `.csv`, che contengono solo dati. Un `.pt` può eseguire codice
+  quando viene caricato, e lo sha256 dice solo che il file è quello previsto, non che è innocuo.
+
+Cosa non lo è:
+
+- **ComfyUI gira fuori dal container**, con tutti i tuoi permessi, insieme ai suoi nodi custom: è il rischio principale che
+  resta. `manga doctor` avvisa se i nodi non sono ai commit di `custom_nodes.yaml`, ma non controlla file modificati a mano, e
+  le librerie dei nodi non sono bloccate.
+- I file in `build/<elemento>/training/` li scrive il container: non eseguirli, e non aprire quella cartella come un repo git,
+  perché una `.git` messa lì da un container compromesso può far eseguire comandi.
+- Il nodo DWPose, usato da `manga pose extract`, scarica da solo i suoi modelli, senza hash; uno è un `.pt`.
 
 ## Progetti
 
@@ -203,7 +237,9 @@ uv run manga lora approve mio-manga aiko 1   # scrive la versione 1 nella scheda
 `approve` accettano solo le LoRA addestrate per quel progetto.
 
 I parametri di base, per 16 GB di memoria, sono in `assets/training/sdxl_character.toml`. Per cambiarne alcuni passa
-un file con solo quelli: `manga lora train mio-manga aiko --config miei.toml`. Attenzione ai refusi: sd-scripts ignora
+un file con solo quelli: `manga lora train mio-manga aiko --config miei.toml`. Non può indicare altri file del computer, che
+il container non vede, né usare `cache_latents_to_disk` e `cache_text_encoder_outputs_to_disk`, che scrivono accanto alle
+immagini. Attenzione ai refusi: sd-scripts ignora
 in silenzio un parametro che non conosce.
 
 ### Pose

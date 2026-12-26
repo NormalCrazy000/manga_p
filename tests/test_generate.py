@@ -279,7 +279,9 @@ def test_generate_panel_single(cfg, lora_files, tmp_path, guides):
     assert [faces[k] for k in ("positive", "seed")] == [sampler[k] for k in ("positive", "seed")]
     # Il riferimento del luogo non deve arrivare ai volti.
     assert faces["model"] == adapter["model"]
-    assert wf[faces["bbox_detector"][0]]["inputs"] == {"model_name": "bbox/detect.st"}
+    # Il rilevatore è in ONNX: il nodo dei .pt potrebbe eseguire il codice che contengono.
+    detector = wf[faces["bbox_detector"][0]]
+    assert (detector["class_type"], detector["inputs"]) == ("ONNXDetectorProvider", {"model_name": "detect.st"})
     meta = json.loads(result.path.with_suffix(".json").read_text())
     assert meta["workflow"]["name"] == "panel_single" and "detect/detect-1" in meta["models"]
 
