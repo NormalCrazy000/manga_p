@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# Reports known vulnerabilities in the dependencies; never stops the commit.
-# Enable once per clone: git config core.hooksPath .githooks
-exec "$(git rev-parse --show-toplevel)/scripts/vuln_scan.sh" --hook

@@ -3,8 +3,6 @@
 #
 #   scripts/vuln_scan.sh            the lockfiles in the repository; fails on any vulnerability
 #   scripts/vuln_scan.sh --gradle   the libraries that Gradle resolves (slow: it runs Gradle)
-#   scripts/vuln_scan.sh --hook     the lockfiles being committed; warns, never fails
-#                                   (called by the pre-commit hook)
 #
 # It only reports: updating is up to you. To accept a vulnerability, list it in
 # osv-scanner.toml and .trivyignore.yaml, with the reason and an expiry date.
@@ -23,8 +21,8 @@ TRIVY_SHA256=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
 
 mode="${1:-}"
 case "$mode" in
-  '' | --gradle | --hook) ;;
-  *) echo "Usage: $0 [--gradle|--hook]" >&2; exit 2 ;;
+  '' | --gradle) ;;
+  *) echo "Usage: $0 [--gradle]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -59,13 +57,11 @@ install_scanners() {
   mv "$TMP/trivy" "$TRIVY"
 }
 
-# Copies the lockfiles to $FILES: as staged for the hook, otherwise as they are on disk.
+# Copies the lockfiles to $FILES.
 collect_lockfiles() {
   local file
   while IFS= read -r -d '' file; do
-    if [[ "$mode" == --hook ]]; then
-      git checkout-index --prefix="$FILES/" -- "$file"
-    elif [[ -f "$file" ]]; then
+    if [[ -f "$file" ]]; then
       mkdir -p "$FILES/$(dirname "$file")"
       cp "$file" "$FILES/$file"
     fi
@@ -171,8 +167,4 @@ case "$status" in
   1) echo "VULNERABILITIES FOUND: see the list above. Whether to update is your decision." ;;
   *) echo "VULNERABILITIES NOT CHECKED: see the error above." ;;
 esac
-if [[ "$mode" == --hook ]]; then
-  if [[ $status -ne 0 ]]; then echo "The commit goes on anyway."; fi
-  exit 0
-fi
 exit "$status"

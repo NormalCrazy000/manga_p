@@ -426,7 +426,6 @@ uv run pytest
 
 [OSV-Scanner](https://google.github.io/osv-scanner/) e [Trivy](https://trivy.dev) cercano vulnerabilità note nelle dipendenze. Segnalano soltanto: se aggiornare lo decidi tu.
 
-- **A ogni commit**, sul tuo computer: un avviso, il commit prosegue. Si attiva una volta per clone con `git config core.hooksPath .githooks`.
 - **A ogni push e ogni giorno**, su GitHub: il controllo diventa rosso per qualsiasi vulnerabilità.
 - **A mano**: `scripts/vuln_scan.sh`.
 
