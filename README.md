@@ -421,3 +421,17 @@ di altro tipo, es. `p002b`, restano fuori. L'ordine è quello dei nomi.
 ```bash
 uv run pytest
 ```
+
+## Controllo delle vulnerabilità
+
+[OSV-Scanner](https://google.github.io/osv-scanner/) e [Trivy](https://trivy.dev) cercano vulnerabilità note nelle dipendenze. Segnalano soltanto: se aggiornare lo decidi tu.
+
+- **A ogni commit**, sul tuo computer: un avviso, il commit prosegue. Si attiva una volta per clone con `git config core.hooksPath .githooks`.
+- **A ogni push e ogni giorno**, su GitHub: il controllo diventa rosso per qualsiasi vulnerabilità.
+- **A mano**: `scripts/vuln_scan.sh`.
+
+Le versioni nuove aspettano: Dependabot le propone solo dopo almeno 7 giorni. I suoi aggiornamenti di sicurezza invece non aspettano, se sono attivi nelle impostazioni del repository.
+
+Anche uv aspetta 7 giorni. Per prendere prima una correzione urgente, aggiungi `exclude-newer-package = { NOME = "0 days" }` sotto `[tool.uv]` in `pyproject.toml`, esegui `uv lock --upgrade-package NOME`, e togli la riga (poi di nuovo `uv lock`) quando la versione ha 7 giorni.
+
+Per accettare una vulnerabilità, elencala in `osv-scanner.toml` e in `.trivyignore.yaml`, con il motivo e una scadenza.

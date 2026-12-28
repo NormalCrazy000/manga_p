@@ -1,0 +1,23 @@
+# Known vulnerabilities in the dependencies, on every push to any branch and every day,
+# since a new one can be published when the code has not changed. It only reports.
+name: Vulnerabilities
+
+on:
+  push:
+    branches: ["**"]
+  schedule:
+    - cron: "31 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lockfiles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/vuln_scan.sh

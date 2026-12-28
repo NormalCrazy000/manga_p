@@ -28,3 +28,7 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv]
+# Only versions at least 7 days old. For one urgent fix see the README.
+exclude-newer = "7 days"
