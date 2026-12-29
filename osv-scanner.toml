@@ -1,0 +1,6 @@
+# Accepted vulnerabilities. Keep in step with .trivyignore.yaml.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9" # CVE-2026-137940
+effectiveUntil = 2027-01-05
+reason = "Pillow: crash in ImageMath division, which manga and sd-scripts do not use. No fixed version yet."

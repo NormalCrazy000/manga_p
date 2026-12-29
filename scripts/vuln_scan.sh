@@ -67,6 +67,13 @@ collect_lockfiles() {
     fi
   done < <(git ls-files -z -- '*pubspec.lock' '*package-lock.json' '*pnpm-lock.yaml' \
     '*yarn.lock' '*uv.lock' '*poetry.lock' '*requirements*.txt' '*Cargo.lock' '*pom.xml')
+  # The scanners recognise pip lockfiles only by the name requirements.txt.
+  while IFS= read -r -d '' file; do
+    if [[ -f "$file" ]]; then
+      mkdir -p "$FILES/$file"
+      cp "$file" "$FILES/$file/requirements.txt"
+    fi
+  done < <(git ls-files -z -- '*requirements*.lock')
 }
 
 # Writes to $FILES the libraries that end up in the app, in Gradle's lockfile format.

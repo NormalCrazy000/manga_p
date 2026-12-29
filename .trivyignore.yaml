@@ -1,0 +1,5 @@
+# Accepted vulnerabilities. Keep in step with osv-scanner.toml.
+vulnerabilities:
+  - id: CVE-2026-137940 # GHSA-rr9w-vmjp-9cg9
+    expired_at: 2027-01-05
+    statement: "Pillow: crash in ImageMath division, which manga and sd-scripts do not use. No fixed version yet."
