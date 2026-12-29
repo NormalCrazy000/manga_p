@@ -1,7 +1,7 @@
 # Librerie di sd-scripts v0.13.1: il suo requirements.txt per SDXL, più PyTorch. Dopo una modifica rigenera
-# requirements.lock con il comando scritto in testa a quel file.
-torch==2.8.0
-torchvision==0.23.0
+# requirements.lock con il comando scritto in testa a quel file, mettendo "7 days" tra virgolette: uv non le riporta.
+torch==2.10.0
+torchvision==0.25.0
 accelerate==1.15.0
 transformers==5.17.0
 diffusers[torch]==0.40.0
