@@ -3,7 +3,7 @@
 Porta questo computer da zero a un manga breve finito (2 personaggi, 2 pagine), esportato in PNG, PDF e CBZ.
 Serve anche a verificare ciò che finora non si è potuto provare: addestramento sulla GPU e volti rifiniti con il rilevatore ONNX.
 
-## [ ] 1. setup-gpu: Driver NVIDIA e GPU nei container
+## [x] 1. setup-gpu: Driver NVIDIA e GPU nei container
 
 Fa funzionare la RTX 4080 SUPER sia sul computer sia nei container Docker.
 Verificare il driver attivo prima di intervenire, anche alla ripresa dopo il riavvio.
