@@ -50,7 +50,7 @@ Richiede la GPU già funzionante (`nvidia-smi` mostra la scheda).
   deve risultare `IMPORT FAILED`.
 - **Verifica finale.** Con ComfyUI avviata `uv run manga doctor --smoke` dà tutto `OK` e `build/smoke.png` è un'immagine sensata, guardata dall'utente.
 
-## [ ] 3. storia-di-prova: Dal testo allo storyboard
+## [x] 3. storia-di-prova: Dal testo allo storyboard
 
 Converte la scena scritta dall'utente nei file YAML del progetto, senza generare immagini.
 Non servono né GPU né ComfyUI.
