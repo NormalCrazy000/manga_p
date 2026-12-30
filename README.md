@@ -201,14 +201,22 @@ L'id può essere di una scheda in `characters/` o in `props/` (per un oggetto i 
 Le immagini sono a colori su sfondo bianco: il bianco e nero si applica solo nelle vignette. I candidati
 indossano il primo outfit della scheda; nel dataset gli outfit si alternano. L'aspetto viene dal canonico
 (IP-Adapter), le pose dei personaggi dagli scheletri (ControlNet OpenPose).
+Nei dataset dei personaggi con NoobAI-XL 1.1 il peso di IP-Adapter è 0,2 per limitare la saturazione dei colori.
+Nei mezzi busti del dataset il generatore omette dal prompt i tag comuni delle calzature per evitare che
+il personaggio le tenga in mano. La scheda conserva l'intero outfit.
 
 `manga character dataset` copia il canonico in `build/characters/<id>/selected/canonical.png` e lo scrive
 nella scheda (`canonical_image`). Un comando interrotto riparte da dove era arrivato: le immagini già fatte
 non si rigenerano. Se scegli un altro canonico o cambi la scheda, ripeti il comando: il dataset
 si rigenera e le scelte fatte sulle immagini precedenti non contano più. Se cambi i tratti o il primo outfit,
 rilancia prima `candidates` e scegli di nuovo il canonico: quello vecchio mostra ancora l'aspetto precedente.
-Le immagini superate restano nelle pagine di scelta: per toglierle cancella la cartella `candidates/` o
-`dataset/` prima di ripetere il suo comando.
+Le immagini superate restano nella galleria. Per tenerle separate, rinomina la vecchia cartella
+`dataset/` in `dataset-originale/` prima di rigenerare, scegliendo un nome libero.
+
+Se hai già generato un dataset di un personaggio con NoobAI-XL 1.1 e peso 0,6, il passaggio a 0,2
+richiede una nuova selezione anche a scheda e canonico invariati. Prima di rilanciare il comando,
+salva una copia di `selected/` e `selections.yaml` se vuoi conservare le vecchie scelte. Il comando
+rimuove da `selected/` le copie delle immagini del dataset e ricopia solo le scelte valide per la nuova serie.
 
 ### LoRA
 
