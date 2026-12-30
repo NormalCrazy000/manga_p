@@ -105,16 +105,18 @@ avviata), la salva in `build/smoke.png` e stampa il tempo impiegato.
 
 ### 7. Nodi custom di ComfyUI
 
-I nodi richiesti, ComfyUI-Manager compreso, sono in `custom_nodes.yaml`, ciascuno bloccato a un commit. Per ogni nodo mancante
-o diverso `manga doctor` stampa il comando che lo porta a quel commit, senza toccare nulla: lancia quei comandi. Non installarli
-da ComfyUI-Manager, che prende l'ultima versione. Quando `doctor` dà `OK` a tutti i nodi, installa le loro librerie e
-`onnxruntime`, con cui FaceDetailer cerca i volti, poi riavvia ComfyUI:
+I tre nodi richiesti sono in `custom_nodes.yaml`, ciascuno bloccato a un commit. Per ogni nodo mancante
+o diverso, esegui il comando Git stampato da `uv run manga doctor`. Quando tutti e tre i nodi risultano
+`OK`, installa le loro librerie e `onnxruntime` nell'ambiente di ComfyUI, poi riavvia ComfyUI.
+FaceDetailer usa `onnxruntime` per cercare i volti.
+
+Dalla radice del repository entra nella cartella indicata da `comfyui.path` in `config.yaml`.
+Se hai installato ComfyUI nel repository, usa `cd ./ComfyUI` al posto del primo comando.
 
 ```bash
 cd ~/Documents/ComfyUI
 # ComfyUI_IPAdapter_plus non ha librerie sue.
 uv pip install --python .venv/bin/python onnxruntime \
-  -r custom_nodes/ComfyUI-Manager/requirements.txt \
   -r custom_nodes/comfyui_controlnet_aux/requirements.txt \
   -r custom_nodes/ComfyUI-Impact-Pack/requirements.txt
 ```

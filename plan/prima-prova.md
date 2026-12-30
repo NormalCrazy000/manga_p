@@ -27,7 +27,7 @@ Verificare il driver attivo prima di intervenire, anche alla ripresa dopo il ria
 - **Verifica finale.** `uv run manga doctor` dà `OK` a: modulo kernel nvidia, nvidia-smi, VRAM, torch CUDA (ambiente ComfyUI), sd-scripts (container).
   Gli altri controlli possono ancora fallire.
 
-## [ ] 2. setup-comfyui: Modelli e nodi di ComfyUI
+## [x] 2. setup-comfyui: Modelli e nodi di ComfyUI
 
 Scarica i modelli e installa i nodi custom alle versioni bloccate, fino alla prima immagine generata.
 Richiede la GPU già funzionante (`nvidia-smi` mostra la scheda).
@@ -36,8 +36,8 @@ Richiede la GPU già funzionante (`nvidia-smi` mostra la scheda).
 - Eseguire la procedura locale dalla radice del repository. Se emerge un bug, fermarsi e segnalarlo per una correzione separata con Forge.
 - Attendere le azioni e le approvazioni richieste all'utente. Solo dopo la verifica finale, `forge-plan` registra nel commit
   la spunta in `plan/prima-prova.md`. Escludere dal commit dati locali, configurazioni della macchina e artefatti generati.
-- Si usa la ComfyUI già installata in `~/Documents/ComfyUI`, con il suo `.venv`: non si reinstalla e non si aggiorna.
-- I nodi si installano con git ai commit di `custom_nodes.yaml`, con i comandi stampati da `manga doctor`, mai da ComfyUI-Manager.
+- Si usa la ComfyUI già installata in `./ComfyUI`, con il suo `.venv`: non si reinstalla e non si aggiorna.
+- Installare con Git i tre nodi elencati in `custom_nodes.yaml` ai commit indicati da `manga doctor`.
 - Le librerie si installano nel `.venv` di ComfyUI con il comando del README (passo 7). Se cambiano la versione di torch ci si ferma.
 - I modelli pesano circa 15 GB: prima si controlla che ce ne siano almeno 30 liberi.
 
@@ -46,7 +46,7 @@ Richiede la GPU già funzionante (`nvidia-smi` mostra la scheda).
 - `uv run manga doctor`, poi i comandi `git clone … && git … checkout …` che stampa per i nodi mancanti.
 - Librerie dei nodi e `onnxruntime` (README, passo 7).
 - Attendere il completamento del download e verificare che i modelli siano disponibili.
-- Avvio di ComfyUI in un terminale a parte: `cd ~/Documents/ComfyUI && .venv/bin/python main.py`. Nei messaggi di avvio nessun nodo
+- Avvio di ComfyUI in un terminale a parte: `cd ./ComfyUI && .venv/bin/python main.py`. Nei messaggi di avvio nessun nodo
   deve risultare `IMPORT FAILED`.
 - **Verifica finale.** Con ComfyUI avviata `uv run manga doctor --smoke` dà tutto `OK` e `build/smoke.png` è un'immagine sensata, guardata dall'utente.
 
