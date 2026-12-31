@@ -92,8 +92,9 @@ uv run manga doctor
 
 Controlla modulo kernel `nvidia`, `nvidia-smi`, VRAM, torch CUDA nell'ambiente di
 ComfyUI, ComfyUI raggiungibile, nodi custom (presenza e commit), modelli (presenza e sha256), Docker e la GPU nel container
-di sd-scripts. Ogni controllo
-stampa `OK` o `ERRORE` con un suggerimento; esce con codice 1 se qualcosa non va.
+di sd-scripts. Nel container verifica anche che Transformers riesca a importare CLIP. Sia il controllo
+sia l'addestramento usano la cache temporanea di TorchInductor in `/tmp/torchinductor`, così funzionano
+anche quando l'utente numerico non è registrato nel container. Ogni controllo stampa `OK` o `ERRORE` con un suggerimento; esce con codice 1 se qualcosa non va.
 Non corregge nulla da solo.
 
 ```bash
