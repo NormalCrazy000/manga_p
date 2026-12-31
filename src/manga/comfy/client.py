@@ -13,6 +13,9 @@ from websockets.sync.client import ClientConnection, connect
 # Secondi di attesa per una singola risposta: mentre carica un modello ComfyUI può tardare.
 _RESPONSE_TIMEOUT = 60.0
 
+# Con le LoRA regionali evitiamo il cambio di modalità di caricamento durante il campionamento.
+COMFY_START = ".venv/bin/python main.py --disable-dynamic-vram"
+
 
 class ComfyError(Exception):
     """ComfyUI non raggiungibile, workflow rifiutato o generazione fallita."""
@@ -75,7 +78,7 @@ class ComfyClient:
         except (OSError, WebSocketException, httpx.HTTPError) as e:
             raise ComfyError(
                 f"ComfyUI a {self.url} non raggiungibile ({e}): "
-                "avviala con `.venv/bin/python main.py` nella sua cartella"
+                f"avviala con `{COMFY_START}` nella sua cartella"
             ) from e
 
     def _upload(self, name: str, data: bytes) -> None:

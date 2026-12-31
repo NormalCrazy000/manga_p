@@ -40,8 +40,13 @@ uv pip install --python .venv/bin/python torch torchvision torchaudio \
 Per avviare ComfyUI:
 
 ```bash
-cd ~/Documents/ComfyUI && .venv/bin/python main.py
+cd ~/Documents/ComfyUI && .venv/bin/python main.py --disable-dynamic-vram
 ```
+
+Con ComfyUI v0.50.0 e NoobAI XL 1.1, le vignette con due LoRA regionali possono fermarsi in
+`KSampler` con l’errore `Half and BFloat16`. L’opzione `--disable-dynamic-vram` usa fin dall’avvio
+la modalità di caricamento richiesta dalle LoRA regionali. Se ComfyUI è già aperta, riavviala
+con questa opzione e ripeti `manga render` per riutilizzare le varianti già salvate.
 
 ### 3. Pacchetto `manga`
 
