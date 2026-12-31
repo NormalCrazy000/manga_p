@@ -76,7 +76,7 @@ Non servono né GPU né ComfyUI.
 - **Verifica finale.** `uv run manga validate <nome>` dà `OK` con 2 personaggi e 2 pagine, l'utente ha approvato schede e pagine, e `git status` non mostra il
   progetto.
 
-## [ ] 4. personaggi-di-prova: Ritratti e LoRA dei due personaggi
+## [x] 4. personaggi-di-prova: Ritratti e LoRA dei due personaggi
 
 Crea ritratto, dataset e LoRA di entrambi i personaggi, così restano uguali in tutte le vignette.
 È la prima prova dell'addestramento nel container con la GPU. Richiede `manga doctor` tutto `OK` e il progetto con le schede approvate.
