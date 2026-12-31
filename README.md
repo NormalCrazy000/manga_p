@@ -239,8 +239,11 @@ uv run manga lora approve mio-manga aiko 1   # scrive la versione 1 nella scheda
 - **`train`** addestra anche sul ritratto canonico. ComfyUI deve essere chiusa o senza modelli in memoria: se è
   accesa e la GPU è occupata, il comando si ferma e dice come liberarla. Le versioni precedenti non si sovrascrivono mai; accanto a ogni
   LoRA un `.json` riporta sha256, checkpoint, immagini e parametri usati.
-- **`test`** usa inquadrature e seed sempre uguali, e nel prompt solo il trigger senza i tratti: se l'aspetto non è
-  quello del canonico, la LoRA non lo ha imparato. Serve ComfyUI avviata.
+- **`test`** richiede ComfyUI avviata e genera quattro prove con pose e seed fissi a peso 1.0. Per i personaggi
+  usa il trigger senza suggerire i tratti fisici, così puoi confrontarli con il canonico. Nei due mezzi busti
+  omette i tag riconosciuti per gambe e piedi (come jeans e scarpe). Nelle figure intere mantiene l’outfit completo.
+  Per rigenerare tutte le prove senza mescolarle alle precedenti, sposta prima la cartella
+  `build/characters/<id>/lora/v<versione>/` del progetto fuori dalla galleria.
 - **`approve`** scrive `lora` nella scheda, con peso 1.0: se lo avevi ritoccato a mano, va reimpostato. Si può
   approvare di nuovo una versione precedente.
 
