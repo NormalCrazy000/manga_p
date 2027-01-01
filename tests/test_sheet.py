@@ -107,6 +107,28 @@ def test_dataset_character(project):
         assert sum(expression in r.prompt.split(", ") for r in requests) == 2
 
 
+def test_dataset_noobai_reference_weight(project):
+    """Il peso ridotto riguarda solo i personaggi con NoobAI-XL 1.1."""
+    for subject, checkpoint, weight in [
+        ("aiko", "noobai-xl-1.1", 0.2),
+        ("shinai", "noobai-xl-1.1", 0.6),
+        ("aiko", "base", 0.6),
+    ]:
+        requests = dataset_requests("prova", load_sheet(project, subject), checkpoint, CANONICAL, POSES)
+        assert all(r.ipadapter.weight == weight for r in requests)
+
+
+def test_dataset_footwear_only_in_full_body(project):
+    """Le scarpe restano nelle figure intere anche dopo i primi piani dello stesso outfit."""
+    sheet = load_sheet(project, "aiko")
+    sheet.data.outfits = {"sera": ["denim jacket", "white sneakers", "black shoes"]}
+    requests = dataset_requests("prova", sheet, "noobai-xl-1.1", CANONICAL, POSES)
+    for request in requests:
+        assert "denim jacket" in request.prompt
+        for tag in ("white sneakers", "black shoes"):
+            assert (tag in request.prompt) == ("full body" in request.prompt)
+
+
 def test_dataset_alternates_outfits(project):
     """Ogni inquadratura compare con entrambi gli outfit, mai insieme."""
     requests = dataset_requests("prova", load_sheet(project, "aiko"), "base", CANONICAL, POSES)

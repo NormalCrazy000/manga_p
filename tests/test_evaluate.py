@@ -48,6 +48,22 @@ def test_requests_character(project):
     }  # fmt: skip
 
 
+def test_outfit_matches_framing(project):
+    """I capi fuori campo non devono forzare una figura intera nei due mezzi busti."""
+    sheet = load_sheet(project, "aiko")
+    sheet.data.outfits["scuola"] = ["black hoodie", "hood down", "light blue jeans", "black shoes"]
+    sheet.data.outfits["kendo"] = ["jeans jacket", "black skirt", "brown boots"]
+    front, profile, standing, running = evaluation_requests("prova", sheet, "base", 1, POSES)
+    # Ogni outfit torna nella prova a figura intera, senza perdere tag.
+    for bust, full, visible, hidden in (
+        (front, standing, ["black hoodie", "hood down"], ["light blue jeans", "black shoes"]),
+        (profile, running, ["jeans jacket"], ["black skirt", "brown boots"]),
+    ):
+        assert set(visible) <= set(bust.prompt.split(", "))
+        assert set(hidden).isdisjoint(bust.prompt.split(", "))
+        assert set(visible + hidden) <= set(full.prompt.split(", "))
+
+
 def test_requests_same_seeds_for_every_version(project):
     """Le versioni si confrontano a parità di tutto il resto."""
     sheet = load_sheet(project, "aiko")

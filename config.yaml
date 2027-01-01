@@ -2,7 +2,7 @@
 
 comfyui:
   # ComfyUI già installata: non viene reinstallata né modificata, tranne extra_model_paths.yaml.
-  path: ~/Documents/ComfyUI
+  path: ./ComfyUI
   url: http://127.0.0.1:8188
   # Interprete del suo ambiente; se omesso: <path>/.venv/bin/python
   # python: ~/Documents/ComfyUI/.venv/bin/python

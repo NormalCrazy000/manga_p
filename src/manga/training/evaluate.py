@@ -1,10 +1,12 @@
 """Prova di una LoRA su inquadrature fisse e approvazione nella scheda."""
 
+import re
 from pathlib import Path
 
 from manga.characters.sheet import (
     CANONICAL_SIZE,
     DATASET_SIZE,
+    FOOTWEAR,
     NEGATIVE,
     POSE_STRENGTH,
     QUALITY,
@@ -20,6 +22,9 @@ from manga.training.train import trained_lora
 
 # Peso con cui si prova la LoRA, e che l'approvazione scrive nella scheda.
 WEIGHT = 1.0
+
+# Si guarda la fine del tag per conservare capi come "jeans jacket".
+LOWER_BODY = re.compile(r"\b(jeans|pants|trousers|shorts|leggings|skirt|miniskirt|tights|socks|stockings)$", re.I)
 
 # Sempre le stesse, come i seed: due versioni si confrontano a parità di tutto il resto.
 CHARACTER_SHOTS = [
@@ -47,7 +52,11 @@ def evaluation_requests(project: str, sheet: Sheet, checkpoint: str, version: in
     subject = [*counts, "solo"] if is_character else ["no humans"]
     requests = []
     for i, shot in enumerate(CHARACTER_SHOTS if is_character else PROP_SHOTS):
-        tags = [*QUALITY, sheet.data.id, *subject, *clothes[i % len(clothes)], *shot.tags, *WHITE]
+        outfit = clothes[i % len(clothes)]
+        if "upper body" in shot.tags:
+            # Chiedere di mostrare anche gambe e piedi può alterare la posa del busto.
+            outfit = [tag for tag in outfit if not FOOTWEAR.search(tag) and not LOWER_BODY.search(tag)]
+        tags = [*QUALITY, sheet.data.id, *subject, *outfit, *shot.tags, *WHITE]
         requests.append(
             GenRequest(
                 prompt=", ".join(tags),

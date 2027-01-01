@@ -40,8 +40,13 @@ uv pip install --python .venv/bin/python torch torchvision torchaudio \
 Per avviare ComfyUI:
 
 ```bash
-cd ~/Documents/ComfyUI && .venv/bin/python main.py
+cd ~/Documents/ComfyUI && .venv/bin/python main.py --disable-dynamic-vram
 ```
+
+Con ComfyUI v0.50.0 e NoobAI XL 1.1, le vignette con due LoRA regionali possono fermarsi in
+`KSampler` con l’errore `Half and BFloat16`. L’opzione `--disable-dynamic-vram` usa fin dall’avvio
+la modalità di caricamento richiesta dalle LoRA regionali. Se ComfyUI è già aperta, riavviala
+con questa opzione e ripeti `manga render` per riutilizzare le varianti già salvate.
 
 ### 3. Pacchetto `manga`
 
@@ -92,8 +97,9 @@ uv run manga doctor
 
 Controlla modulo kernel `nvidia`, `nvidia-smi`, VRAM, torch CUDA nell'ambiente di
 ComfyUI, ComfyUI raggiungibile, nodi custom (presenza e commit), modelli (presenza e sha256), Docker e la GPU nel container
-di sd-scripts. Ogni controllo
-stampa `OK` o `ERRORE` con un suggerimento; esce con codice 1 se qualcosa non va.
+di sd-scripts. Nel container verifica anche che Transformers riesca a importare CLIP. Sia il controllo
+sia l'addestramento usano la cache temporanea di TorchInductor in `/tmp/torchinductor`, così funzionano
+anche quando l'utente numerico non è registrato nel container. Ogni controllo stampa `OK` o `ERRORE` con un suggerimento; esce con codice 1 se qualcosa non va.
 Non corregge nulla da solo.
 
 ```bash
@@ -105,16 +111,18 @@ avviata), la salva in `build/smoke.png` e stampa il tempo impiegato.
 
 ### 7. Nodi custom di ComfyUI
 
-I nodi richiesti, ComfyUI-Manager compreso, sono in `custom_nodes.yaml`, ciascuno bloccato a un commit. Per ogni nodo mancante
-o diverso `manga doctor` stampa il comando che lo porta a quel commit, senza toccare nulla: lancia quei comandi. Non installarli
-da ComfyUI-Manager, che prende l'ultima versione. Quando `doctor` dà `OK` a tutti i nodi, installa le loro librerie e
-`onnxruntime`, con cui FaceDetailer cerca i volti, poi riavvia ComfyUI:
+I tre nodi richiesti sono in `custom_nodes.yaml`, ciascuno bloccato a un commit. Per ogni nodo mancante
+o diverso, esegui il comando Git stampato da `uv run manga doctor`. Quando tutti e tre i nodi risultano
+`OK`, installa le loro librerie e `onnxruntime` nell'ambiente di ComfyUI, poi riavvia ComfyUI.
+FaceDetailer usa `onnxruntime` per cercare i volti.
+
+Dalla radice del repository entra nella cartella indicata da `comfyui.path` in `config.yaml`.
+Se hai installato ComfyUI nel repository, usa `cd ./ComfyUI` al posto del primo comando.
 
 ```bash
 cd ~/Documents/ComfyUI
 # ComfyUI_IPAdapter_plus non ha librerie sue.
 uv pip install --python .venv/bin/python onnxruntime \
-  -r custom_nodes/ComfyUI-Manager/requirements.txt \
   -r custom_nodes/comfyui_controlnet_aux/requirements.txt \
   -r custom_nodes/ComfyUI-Impact-Pack/requirements.txt
 ```
@@ -199,14 +207,22 @@ L'id può essere di una scheda in `characters/` o in `props/` (per un oggetto i 
 Le immagini sono a colori su sfondo bianco: il bianco e nero si applica solo nelle vignette. I candidati
 indossano il primo outfit della scheda; nel dataset gli outfit si alternano. L'aspetto viene dal canonico
 (IP-Adapter), le pose dei personaggi dagli scheletri (ControlNet OpenPose).
+Nei dataset dei personaggi con NoobAI-XL 1.1 il peso di IP-Adapter è 0,2 per limitare la saturazione dei colori.
+Nei mezzi busti del dataset il generatore omette dal prompt i tag comuni delle calzature per evitare che
+il personaggio le tenga in mano. La scheda conserva l'intero outfit.
 
 `manga character dataset` copia il canonico in `build/characters/<id>/selected/canonical.png` e lo scrive
 nella scheda (`canonical_image`). Un comando interrotto riparte da dove era arrivato: le immagini già fatte
 non si rigenerano. Se scegli un altro canonico o cambi la scheda, ripeti il comando: il dataset
 si rigenera e le scelte fatte sulle immagini precedenti non contano più. Se cambi i tratti o il primo outfit,
 rilancia prima `candidates` e scegli di nuovo il canonico: quello vecchio mostra ancora l'aspetto precedente.
-Le immagini superate restano nelle pagine di scelta: per toglierle cancella la cartella `candidates/` o
-`dataset/` prima di ripetere il suo comando.
+Le immagini superate restano nella galleria. Per tenerle separate, rinomina la vecchia cartella
+`dataset/` in `dataset-originale/` prima di rigenerare, scegliendo un nome libero.
+
+Se hai già generato un dataset di un personaggio con NoobAI-XL 1.1 e peso 0,6, il passaggio a 0,2
+richiede una nuova selezione anche a scheda e canonico invariati. Prima di rilanciare il comando,
+salva una copia di `selected/` e `selections.yaml` se vuoi conservare le vecchie scelte. Il comando
+rimuove da `selected/` le copie delle immagini del dataset e ricopia solo le scelte valide per la nuova serie.
 
 ### LoRA
 
@@ -228,8 +244,11 @@ uv run manga lora approve mio-manga aiko 1   # scrive la versione 1 nella scheda
 - **`train`** addestra anche sul ritratto canonico. ComfyUI deve essere chiusa o senza modelli in memoria: se è
   accesa e la GPU è occupata, il comando si ferma e dice come liberarla. Le versioni precedenti non si sovrascrivono mai; accanto a ogni
   LoRA un `.json` riporta sha256, checkpoint, immagini e parametri usati.
-- **`test`** usa inquadrature e seed sempre uguali, e nel prompt solo il trigger senza i tratti: se l'aspetto non è
-  quello del canonico, la LoRA non lo ha imparato. Serve ComfyUI avviata.
+- **`test`** richiede ComfyUI avviata e genera quattro prove con pose e seed fissi a peso 1.0. Per i personaggi
+  usa il trigger senza suggerire i tratti fisici, così puoi confrontarli con il canonico. Nei due mezzi busti
+  omette i tag riconosciuti per gambe e piedi (come jeans e scarpe). Nelle figure intere mantiene l’outfit completo.
+  Per rigenerare tutte le prove senza mescolarle alle precedenti, sposta prima la cartella
+  `build/characters/<id>/lora/v<versione>/` del progetto fuori dalla galleria.
 - **`approve`** scrive `lora` nella scheda, con peso 1.0: se lo avevi ritoccato a mano, va reimpostato. Si può
   approvare di nuovo una versione precedente.
 

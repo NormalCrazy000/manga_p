@@ -28,6 +28,9 @@ DATASET_SIZE = (832, 1216)
 # Quanto contano canonico e scheletro: il primo lascia spazio alle espressioni e agli abiti del prompt.
 IPADAPTER_WEIGHT = 0.6
 POSE_STRENGTH = 0.8
+# Con NoobAI-XL 1.1 il peso standard satura i colori e impone la posa del ritratto.
+NOOBAI_CHARACTER_WEIGHT = 0.2
+FOOTWEAR = re.compile(r"\b(sneakers|shoes|boots|sandals|loafers|heels)$", re.IGNORECASE)
 
 QUALITY = ["masterpiece", "best quality"]
 WHITE = ["simple background", "white background"]
@@ -157,11 +160,15 @@ def dataset_requests(
     clothes = outfits(sheet)
     is_character = sheet.kind == "characters"
     width, height = DATASET_SIZE if is_character else CANONICAL_SIZE
+    weight = NOOBAI_CHARACTER_WEIGHT if is_character and checkpoint == "noobai-xl-1.1" else IPADAPTER_WEIGHT
     requests = []
     for i, shot in enumerate(CHARACTER_SHOTS if is_character else PROP_SHOTS):
         for variant in range(PER_SHOT):
             # Gli outfit si alternano, così la LoRA non lega il personaggio a un solo abito.
             outfit = clothes[(i + variant) % len(clothes)]
+            # Fuori campo, le scarpe richieste nel prompt possono comparire in mano al personaggio.
+            if "upper body" in shot.tags:
+                outfit = [tag for tag in outfit if not FOOTWEAR.search(tag)]
             requests.append(
                 GenRequest(
                     **_prompts(sheet, outfit, shot.tags),
@@ -170,7 +177,7 @@ def dataset_requests(
                     seed=derive_seed(project, f"{sheet.element}/dataset", i, variant),
                     width=width,
                     height=height,
-                    ipadapter=IPAdapter(image=canonical, weight=IPADAPTER_WEIGHT),
+                    ipadapter=IPAdapter(image=canonical, weight=weight),
                     controlnet=ControlNet(type="openpose", image=poses / f"{shot.pose}.png", strength=POSE_STRENGTH)
                     if shot.pose
                     else None,

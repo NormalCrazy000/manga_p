@@ -99,7 +99,7 @@ def test_run_ignores_other_messages(comfy):
 
 def test_comfyui_off():
     """ComfyUI spenta: errore che nomina l'URL e dice come avviarla."""
-    with pytest.raises(ComfyError, match="http://127.0.0.1:1 non raggiungibile.*main.py"):
+    with pytest.raises(ComfyError, match="http://127.0.0.1:1 non raggiungibile.*main.py --disable-dynamic-vram"):
         ComfyClient("http://127.0.0.1:1").run({})
 
 

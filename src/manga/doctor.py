@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 
+from manga.comfy.client import COMFY_START
 from manga.config import Config, CustomNode, ModelEntry
 from manga.models import model_path, sha256_file
 from manga.training.train import check_container
@@ -112,7 +113,7 @@ def check_comfyui(url: str, client: httpx.Client) -> Check:
             "ComfyUI",
             False,
             f"{url} non raggiungibile ({e})",
-            "avviala con `.venv/bin/python main.py` nella cartella di ComfyUI",
+            f"avviala con `{COMFY_START}` nella cartella di ComfyUI",
         )
     version = r.json().get("system", {}).get("comfyui_version", "?")
     return Check("ComfyUI", True, f"{url}, versione {version}")

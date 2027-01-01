@@ -145,7 +145,7 @@ def test_comfyui_unreachable(handler):
     """ComfyUI spenta o in errore dà ERRORE con il suggerimento di avviarla."""
     client = httpx.Client(transport=httpx.MockTransport(handler))
     c = doctor.check_comfyui("http://127.0.0.1:8188", client)
-    assert not c.ok and "main.py" in c.hint
+    assert not c.ok and "main.py --disable-dynamic-vram" in c.hint
 
 
 # --- nodi custom ------------------------------------------------------------------

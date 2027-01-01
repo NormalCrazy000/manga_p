@@ -81,6 +81,8 @@ def test_train_is_isolated(cfg, tmp_path, ready):
         ("--cap-drop", "ALL"),
         ("--security-opt", "no-new-privileges"),
         ("--gpus", "all"),
+        ("--tmpfs", "/tmp"),
+        ("--env", "TORCHINDUCTOR_CACHE_DIR=/tmp/torchinductor"),
         # Mai scaricare da Docker Hub un'immagine con lo stesso nome.
         ("--pull", "never"),
     } <= pairs
@@ -152,6 +154,9 @@ def test_check_container(monkeypatch):
     commands = docker(monkeypatch, run=(0, "2.8.0+cu128 True\n"))
     assert check_container() == "2.8.0+cu128"
     assert "--gpus" in commands[-1] and ("--network", "none") in set(zip(commands[-1], commands[-1][1:]))
+    options = commands[-1][: commands[-1].index(IMAGE)]
+    assert ("--env", "TORCHINDUCTOR_CACHE_DIR=/tmp/torchinductor") in set(zip(options, options[1:]))
+    assert "from transformers import CLIPTextModel" in commands[-1][-1]
     # Il limite vale anche dentro: fermare il client di Docker lascerebbe acceso il container.
     assert commands[-1][commands[-1].index(IMAGE) + 1] == "timeout"
 
@@ -162,6 +167,7 @@ def test_check_container(monkeypatch):
         ({"version": (1, "permission denied")}, "Docker non risponde.*permission denied"),
         ({"image": (1, "No such image")}, "setup_sd_scripts.sh"),
         ({"run": (125, "could not select device driver")}, "NVIDIA Container Toolkit.*could not select"),
+        ({"run": (1, "KeyError: getpwuid")}, "CLIP.*getpwuid"),
         ({"run": (0, "2.8.0+cu128 False\n")}, "GPU"),
     ],
 )

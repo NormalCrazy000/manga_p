@@ -64,6 +64,8 @@ def _docker_run(*options: str) -> list[str]:
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
         "--read-only", "--tmpfs", "/tmp",
+        # L'UID numerico può mancare in /etc/passwd: evita la ricerca del nome per la cache di torch.
+        "--env", "TORCHINDUCTOR_CACHE_DIR=/tmp/torchinductor",
         # I 64 MB predefiniti non bastano ai processi che caricano le immagini.
         "--shm-size", "1g",
         *options,
@@ -77,7 +79,7 @@ def _mount(source: Path, inside: Path, *options: str) -> tuple[str, str]:
 
 
 def check_container() -> str:
-    """Versione di torch nel container; ValueError che dice cosa manca se Docker, l'immagine o la GPU non ci sono."""
+    """Verifica Docker, import di CLIP e CUDA nel container e restituisce la versione di torch."""
 
     def docker(*command: str) -> subprocess.CompletedProcess:
         # Con un driver rotto la GPU può non rispondere mai.
@@ -89,13 +91,20 @@ def check_container() -> str:
             raise ValueError(f"Docker non risponde, è avviato e il tuo utente può usarlo? {r.stderr.strip()}")
         if docker("docker", "image", "inspect", IMAGE).returncode != 0:
             raise ValueError(f"immagine {IMAGE} mancante: {SETUP}")
-        code = "import torch; print(torch.__version__, torch.cuda.is_available())"
+        # L'import di CLIP inizializza la cache di TorchInductor anche prima del primo passo.
+        code = (
+            "import torch\n"
+            "from transformers import CLIPTextModel\n"
+            "print(torch.__version__, torch.cuda.is_available())"
+        )
         # Il limite qui sopra ferma solo il client di Docker: questo, più breve, chiude anche il container.
         r = docker(*_docker_run(), "timeout", "-k", "5", "100", "python", "-c", code)
     except FileNotFoundError:
         raise ValueError("Docker non installato") from None
     except subprocess.TimeoutExpired:
         raise ValueError("Docker bloccato, nessuna risposta in 120 s") from None
+    if r.returncode == 1:
+        raise ValueError(f"verifica torch e CLIP nel container fallita: {r.stderr.strip()}")
     if r.returncode != 0:
         raise ValueError(
             f"il container con la GPU non parte, driver NVIDIA e NVIDIA Container Toolkit ci sono? {r.stderr.strip()}"

@@ -3,7 +3,7 @@
 Porta questo computer da zero a un manga breve finito (2 personaggi, 2 pagine), esportato in PNG, PDF e CBZ.
 Serve anche a verificare ciò che finora non si è potuto provare: addestramento sulla GPU e volti rifiniti con il rilevatore ONNX.
 
-## [ ] 1. setup-gpu: Driver NVIDIA e GPU nei container
+## [x] 1. setup-gpu: Driver NVIDIA e GPU nei container
 
 Fa funzionare la RTX 4080 SUPER sia sul computer sia nei container Docker.
 Verificare il driver attivo prima di intervenire, anche alla ripresa dopo il riavvio.
@@ -27,7 +27,7 @@ Verificare il driver attivo prima di intervenire, anche alla ripresa dopo il ria
 - **Verifica finale.** `uv run manga doctor` dà `OK` a: modulo kernel nvidia, nvidia-smi, VRAM, torch CUDA (ambiente ComfyUI), sd-scripts (container).
   Gli altri controlli possono ancora fallire.
 
-## [ ] 2. setup-comfyui: Modelli e nodi di ComfyUI
+## [x] 2. setup-comfyui: Modelli e nodi di ComfyUI
 
 Scarica i modelli e installa i nodi custom alle versioni bloccate, fino alla prima immagine generata.
 Richiede la GPU già funzionante (`nvidia-smi` mostra la scheda).
@@ -36,8 +36,8 @@ Richiede la GPU già funzionante (`nvidia-smi` mostra la scheda).
 - Eseguire la procedura locale dalla radice del repository. Se emerge un bug, fermarsi e segnalarlo per una correzione separata con Forge.
 - Attendere le azioni e le approvazioni richieste all'utente. Solo dopo la verifica finale, `forge-plan` registra nel commit
   la spunta in `plan/prima-prova.md`. Escludere dal commit dati locali, configurazioni della macchina e artefatti generati.
-- Si usa la ComfyUI già installata in `~/Documents/ComfyUI`, con il suo `.venv`: non si reinstalla e non si aggiorna.
-- I nodi si installano con git ai commit di `custom_nodes.yaml`, con i comandi stampati da `manga doctor`, mai da ComfyUI-Manager.
+- Si usa la ComfyUI già installata in `./ComfyUI`, con il suo `.venv`: non si reinstalla e non si aggiorna.
+- Installare con Git i tre nodi elencati in `custom_nodes.yaml` ai commit indicati da `manga doctor`.
 - Le librerie si installano nel `.venv` di ComfyUI con il comando del README (passo 7). Se cambiano la versione di torch ci si ferma.
 - I modelli pesano circa 15 GB: prima si controlla che ce ne siano almeno 30 liberi.
 
@@ -46,11 +46,11 @@ Richiede la GPU già funzionante (`nvidia-smi` mostra la scheda).
 - `uv run manga doctor`, poi i comandi `git clone … && git … checkout …` che stampa per i nodi mancanti.
 - Librerie dei nodi e `onnxruntime` (README, passo 7).
 - Attendere il completamento del download e verificare che i modelli siano disponibili.
-- Avvio di ComfyUI in un terminale a parte: `cd ~/Documents/ComfyUI && .venv/bin/python main.py`. Nei messaggi di avvio nessun nodo
+- Avvio di ComfyUI in un terminale a parte: `cd ./ComfyUI && .venv/bin/python main.py`. Nei messaggi di avvio nessun nodo
   deve risultare `IMPORT FAILED`.
 - **Verifica finale.** Con ComfyUI avviata `uv run manga doctor --smoke` dà tutto `OK` e `build/smoke.png` è un'immagine sensata, guardata dall'utente.
 
-## [ ] 3. storia-di-prova: Dal testo allo storyboard
+## [x] 3. storia-di-prova: Dal testo allo storyboard
 
 Converte la scena scritta dall'utente nei file YAML del progetto, senza generare immagini.
 Non servono né GPU né ComfyUI.
@@ -76,7 +76,7 @@ Non servono né GPU né ComfyUI.
 - **Verifica finale.** `uv run manga validate <nome>` dà `OK` con 2 personaggi e 2 pagine, l'utente ha approvato schede e pagine, e `git status` non mostra il
   progetto.
 
-## [ ] 4. personaggi-di-prova: Ritratti e LoRA dei due personaggi
+## [x] 4. personaggi-di-prova: Ritratti e LoRA dei due personaggi
 
 Crea ritratto, dataset e LoRA di entrambi i personaggi, così restano uguali in tutte le vignette.
 È la prima prova dell'addestramento nel container con la GPU. Richiede `manga doctor` tutto `OK` e il progetto con le schede approvate.
@@ -103,7 +103,7 @@ Crea ritratto, dataset e LoRA di entrambi i personaggi, così restano uguali in 
   immagini scelte e si addestra una nuova versione, una volta sola prima di fermarsi a capire il motivo.
 - **Verifica finale.** Entrambe le schede hanno `lora` e `canonical_image`, e `uv run manga validate <nome>` dà `OK`.
 
-## [ ] 5. pagine-di-prova: Vignette, pagine ed esportazione
+## [x] 5. pagine-di-prova: Vignette, pagine ed esportazione
 
 Genera le vignette delle 2 pagine, le impagina con i balloon ed esporta il manga.
 È la prima prova di FaceDetailer con il rilevatore ONNX. Richiede ComfyUI avviata e le LoRA dei due personaggi approvate.

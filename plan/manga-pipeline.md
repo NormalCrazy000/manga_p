@@ -14,7 +14,7 @@ Decisioni comuni a tutti i punti (ripetute in ciascuno dove servono):
 
 Modelli e strumenti necessari (le versioni esatte si verificano al punto 1, in cerca di release più recenti della stessa famiglia):
 - Driver NVIDIA proprietario + PyTorch CUDA nell'ambiente di ComfyUI.
-- ComfyUI + ComfyUI-Manager; nodi custom: ComfyUI_IPAdapter_plus, comfyui_controlnet_aux (DWPose/OpenPose), ComfyUI-Impact-Pack (FaceDetailer).
+- ComfyUI con tre nodi custom: ComfyUI_IPAdapter_plus, comfyui_controlnet_aux (DWPose/OpenPose), ComfyUI-Impact-Pack (FaceDetailer).
 - Checkpoint: famiglia Illustrious XL (NoobAI-XL o Illustrious-XL ultima versione), VAE SDXL incluso.
 - ControlNet SDXL: OpenPose, Lineart e Depth (xinsir ControlNet Union SDXL ProMax, o quelli specifici NoobAI).
 - IP-Adapter Plus SDXL (ViT-H) + CLIP Vision ViT-H.
