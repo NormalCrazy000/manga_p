@@ -17,3 +17,6 @@ build/
 
 # Anime Ace: la licenza non permette di distribuirlo
 /assets/fonts/[Aa]nime*
+
+# Installazione locale ComfyUI
+/ComfyUI/
