@@ -103,7 +103,7 @@ Crea ritratto, dataset e LoRA di entrambi i personaggi, così restano uguali in 
   immagini scelte e si addestra una nuova versione, una volta sola prima di fermarsi a capire il motivo.
 - **Verifica finale.** Entrambe le schede hanno `lora` e `canonical_image`, e `uv run manga validate <nome>` dà `OK`.
 
-## [ ] 5. pagine-di-prova: Vignette, pagine ed esportazione
+## [x] 5. pagine-di-prova: Vignette, pagine ed esportazione
 
 Genera le vignette delle 2 pagine, le impagina con i balloon ed esporta il manga.
 È la prima prova di FaceDetailer con il rilevatore ONNX. Richiede ComfyUI avviata e le LoRA dei due personaggi approvate.
