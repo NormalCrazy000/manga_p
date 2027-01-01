@@ -435,21 +435,38 @@ ingrandite. Se cambi un font in `assets/fonts/` senza cambiarne il nome, rifai l
 `--pages` usa i numeri dei nomi dei file (`p007` è la 7): quelli dell'intervallo devono esistere tutti, e i file con nomi
 di altro tipo, es. `p002b`, restano fuori. L'ordine è quello dei nomi.
 
-## Test
+## Controlli manuali
+
+Dalla radice del repository, esegui i comandi uno alla volta prima del commit. Controlla l’esito di ciascuno
+e prosegui con gli altri anche se uno fallisce.
 
 ```bash
-uv run pytest
+uv run --locked pytest -q
+uv format --check --exclude-newer '7 days' -- --line-length 120 src tests scripts
+git diff --check HEAD
+scripts/vuln_scan.sh
 ```
 
-## Controllo delle vulnerabilità
+- **Test** — `--locked` impedisce a uv di aggiornare `uv.lock` durante la verifica.
+- **Formattazione** — il comando esegue Ruff in sola lettura sui percorsi indicati. Le 120 colonne sono una
+  scelta per questo controllo locale. Per limitare il controllo ai file modificati, sostituisci `src tests scripts`
+  con i percorsi dei file Python. `git diff --check HEAD` segnala problemi di spaziatura nelle modifiche tracciate.
+- **Sicurezza** — lo script scarica al primo uso [OSV-Scanner](https://google.github.io/osv-scanner/) e
+  [Trivy](https://trivy.dev), verifica gli hash e richiede accesso alla rete. Analizza `uv.lock` e
+  `docker/sd-scripts/requirements.lock`. Verifica che entrambi siano presenti e tracciati da Git.
+  La scansione dei lockfile non copre il sistema operativo del container né l’ambiente locale di ComfyUI.
 
-[OSV-Scanner](https://google.github.io/osv-scanner/) e [Trivy](https://trivy.dev) cercano vulnerabilità note nelle dipendenze. Segnalano soltanto: se aggiornare lo decidi tu.
+Per vedere il codice di uscita della scansione, esegui `echo $?` subito dopo lo script. Il codice `0` indica
+che non sono emersi rilievi dopo i filtri. Se compare `nothing checked`, nessun lockfile è stato verificato.
+Il codice `1` indica vulnerabilità rilevate e `2` un controllo incompleto. Leggi anche le esclusioni e le
+scadenze in `osv-scanner.toml` e `.trivyignore.yaml`.
 
-- **A ogni push e ogni giorno**, su GitHub: il controllo diventa rosso per qualsiasi vulnerabilità.
-- **A mano**: `scripts/vuln_scan.sh`.
+In locale avvii tu i controlli. GitHub Actions esegue separatamente la scansione dei lockfile a ogni push e ogni giorno.
 
-Le versioni nuove aspettano: Dependabot le propone solo dopo almeno 7 giorni. I suoi aggiornamenti di sicurezza invece non aspettano, se sono attivi nelle impostazioni del repository.
+### Regola dei sette giorni
 
-Anche uv aspetta 7 giorni. Per prendere prima una correzione urgente, aggiungi `exclude-newer-package = { NOME = "0 days" }` sotto `[tool.uv]` in `pyproject.toml`, esegui `uv lock --upgrade-package NOME`, e togli la riga (poi di nuovo `uv lock`) quando la versione ha 7 giorni.
-
-Per accettare una vulnerabilità, elencala in `osv-scanner.toml` e in `.trivyignore.yaml`, con il motivo e una scadenza.
+Usa solo artefatti pubblicati da almeno 168 ore, anche per gli aggiornamenti di sicurezza. Il progetto configura
+`exclude-newer = "7 days"` per uv. Per rigenerare il lock Docker segui il comando in testa al file e scrivi
+`--exclude-newer '7 days'`. Il [cooldown di Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
+si applica agli aggiornamenti ordinari. Per le proposte di sicurezza verifica la data prima di accettarle.
+Aggiorna subito i database delle vulnerabilità.
