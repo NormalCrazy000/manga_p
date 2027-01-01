@@ -1,6 +1,6 @@
 # Immagine in cui `manga lora train` esegue kohya-ss sd-scripts. La costruisce scripts/setup_sd_scripts.sh.
 # Tutto ciò che si scarica è bloccato: digest, commit o sha256. Il digest vale più del tag, che può cambiare.
-FROM python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 
 # Versioni e hash di tutte le librerie, anche indirette; --no-deps: niente che non sia nell'elenco.
 COPY requirements.lock /tmp/requirements.lock
